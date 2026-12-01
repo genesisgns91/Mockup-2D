@@ -3,6 +3,7 @@
 (() => {
   const $ = (id) => document.getElementById(id), C = window.ADMIN_CONFIG, p2 = (n) => String(n).padStart(2, '0'), O = MaskOps;
   const TIPOS = { masculina: 'Camiseta masculina', feminina: 'Camiseta feminina', ecobag: 'Ecobag', dupla: 'Dupla', caneca: 'Caneca' };
+  const TEMAS = { natal: 'Natal', pascoa: 'Páscoa', aniversario: 'Aniversário', anonovo: 'Ano Novo', amor: 'Amor e Mães', halloween: 'Halloween', infantil: 'Infantil', cinema: 'Cinema', mistico: 'Zen e Místico', musica: 'Reggae e Música', verao: 'Ar livre e Verão', casa: 'Casa e Aconchego', escritorio: 'Escritório', moda: 'Moda e Executivo', livre: 'Fundo livre' };
   const OPT_G = { gloss: .02, sheen: .03, hi: [1.55, 2.0], tom: .2, contraste: .6 }, OPT_C = { gloss: .9, sheen: .045, hi: [1.9, 2.6], sat: [.3, .55] };
   function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; $('toasts').appendChild(t); setTimeout(() => t.remove(), err ? 5200 : 2600); }
   const loadImg = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Não abriu ' + src)); i.src = src; });
@@ -75,6 +76,9 @@
         addL: new Uint8Array(W * H), delL: new Uint8Array(W * H), alpha: new Uint8Array(W * H), sugs: [], zona: s.zona ? s.zona.slice() : null, dirty: false, origem: 'nenhuma',
         imageBlob: (s.draft && s.draft.imageBlob) || null, thumbBlob: (s.draft && s.draft.thumbBlob) || null, ver: (s.draft && s.draft.imgVer) || 'orig', samPronto: false, review: null });
       E.camada = 'mascara'; E.rc = null; E.mugRecorte = null; E.mugRecMudou = false; $('panel').classList.remove('rc');
+      E.mugs = s.kind === 'c' ? JSON.parse(JSON.stringify(s.mugs || [])) : null; E.mugSel = 0; E.mugsMudou = false;
+      E.alphaNova = null;                                       // caneca nova enviada sem fundo: a máscara fica presa ao recorte
+      if (s.kind === 'c' && s.cutoutNova) { E.alphaNova = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) E.alphaNova[i] = E.D[i * 4 + 3] > 127 ? 1 : 0; }
       if (s.kind === 'c' && (s.draft && s.draft.mugCutBlob || s.recorteSrc)) {      // caneca já separada do fundo: carrega o recorte
         const ci = await loadImg(s.draft && s.draft.mugCutBlob ? urlOf('u' + key, s.draft.mugCutBlob) : s.recorteSrc).catch(() => null);
         if (ci) { const cc = document.createElement('canvas'); cc.width = W; cc.height = H; const cg = cc.getContext('2d', { willReadFrequently: true }); cg.drawImage(ci, 0, 0, W, H); const cd = cg.getImageData(0, 0, W, H).data; E.mugRecorte = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) E.mugRecorte[i] = cd[i * 4 + 3]; }
@@ -282,9 +286,14 @@
     for (let i = 0; i < N; i++) { let v = a ? a[i] : 0; const d = 255 - de[i]; if (d < v) v = d; if (ad[i] > v) v = ad[i]; if (ct && ct[i] < v) v = ct[i]; A[i] = v; }
     E.review = null;
   }
-  const opts = () => ({ alcance: +$('alcance').value, suavidade: +$('suav').value, produtos: E.sc.tipo === 'dupla' ? 2 : E.sc.mugs ? E.sc.mugs.length : 1 });
+  const nCanecas = () => (E.mugs && E.mugs.length) || E.sc.qtd || 1;
+  const opts = () => ({ alcance: +$('alcance').value, suavidade: +$('suav').value, produtos: E.sc.tipo === 'dupla' ? 2 : E.sc.kind === 'c' ? nCanecas() : 1 });
   function hint() {
-    if (E.sc.mugs) return { mugs: E.sc.mugs };
+    if (E.sc.kind === 'c') {
+      if (E.mugs && E.mugs.length) return { mugs: E.mugs };
+      const pos = E.manPts.filter((p) => p[2] === 1);
+      return { ...(E.alphaNova ? { alpha: E.alphaNova } : {}), ...(pos.length ? { pontos: pos } : {}), produtos: nCanecas() };
+    }
     const al = E.recorte ? { alpha: E.recorte.bin } : {};
     if (E.zona) return { ...al, zona: E.zona, tipo: E.sc.tipo, produtos: E.sc.tipo === 'dupla' ? 2 : 1 };
     const pos = E.manPts.filter((p) => p[2] === 1); if (pos.length) return { ...al, pontos: pos };
@@ -307,7 +316,12 @@
       const r = await AutoMask.run(E.img, Dm(), E.W, E.H, hint(), { ...opts(), manual: E.manPts }, (m) => busy(true, m));
       Object.assign(E, { autoPts: r.points, sam: r.sam, fab: r.fab, auto: r.alpha, sugs: r.sugestoes, origem: 'ia', dirty: true });
       if (!E.zona && E.sc.kind === 'g') E.zona = zonaAuto(r.bin);
-      compor(); push(); painel(); render();
+      compor();
+      if (E.sc.kind === 'c' && !(E.mugs && E.mugs.length)) {   // cenário novo de caneca: a IA calcula a área da arte pela máscara
+        const g = MugFit.calcular(E.alpha, E.W, E.H, E.sc.qtd || 0);
+        if (g.length) { E.mugs = g; E.mugSel = 0; E.mugsMudou = true; tool = 'pos'; setTool('zona'); }
+      }
+      push(); painel(); render();
       toast(E.sugs.length ? `Máscara pronta. A IA deixou ${E.sugs.length} sugestão(ões) para você conferir.` : 'Máscara pronta ✓');
     } catch (e) { toast(e.message, true); }
     busy(false);
@@ -375,6 +389,7 @@
     if (!E.key) return;
     const W = E.W, H = E.H, g = $('cv').getContext('2d', { willReadFrequently: true }), D = E.D, A = E.alpha;
     if (E.arrastando || tool === 'ajuste') { g.clearRect(0, 0, W, H); g.drawImage(E.img, 0, 0); overlay(); return; }
+    if (E.sc.kind === 'c' && tool === 'zona' && E.camada !== 'recorte') { g.clearRect(0, 0, W, H); g.drawImage(E.img, 0, 0); arteCanecas(g); overlay(); return; }
     if (E.camada === 'recorte') {                              // o que fica: normal + contorno verde; o resto escurecido
       const id = g.createImageData(W, H), o = id.data, R = E.rc.A;
       for (let i = 0; i < W * H; i++) {
@@ -425,6 +440,7 @@
       if (cursor && (tool === 'add' || tool === 'del')) { x.beginPath(); x.arc(cursor[0], cursor[1], +$('brush').value, 0, 7); x.lineWidth = 1.5 * k; x.strokeStyle = tool === 'add' ? '#1f9d55' : '#d6334f'; x.stroke(); }
       return;
     }
+    if (E.sc.kind === 'c' && tool === 'zona') { desenhaCanecas(x, k); return; }
     if (E.zona && (E.sc.kind === 'g') && (tool === 'zona' || view !== 'orig')) {
       const [a, b, c, d] = zDrag || E.zona; x.save(); x.lineWidth = 2.5 * k; x.setLineDash([10 * k, 7 * k]); x.strokeStyle = '#fff'; x.strokeRect(a * W, b * H, c * W, d * H); x.lineDashOffset = 8 * k; x.strokeStyle = '#873fa0'; x.strokeRect(a * W, b * H, c * W, d * H); x.restore();
     }
@@ -436,6 +452,195 @@
     if (view === 'duv' || view === 'over') E.sugs.forEach((s, i) => { x.beginPath(); x.arc(s.x, s.y, 14 * k, 0, 7); x.fillStyle = '#e6a700'; x.fill(); x.lineWidth = 2.5 * k; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.font = `bold ${14 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, s.x, s.y + .5 * k); });
     if (cursor && (tool === 'add' || tool === 'del')) { x.beginPath(); x.arc(cursor[0], cursor[1], +$('brush').value, 0, 7); x.lineWidth = 1.5 * k; x.strokeStyle = tool === 'add' ? '#1f9d55' : '#d6334f'; x.stroke(); }
   }
+
+  /* ================= canecas: área da arte (geometria de cada caneca) =================
+     Mesmo modelo do site (js/mugs.js): cilindro com centro cx, raio R, topo yTopC (curva ryT), base yBotC (curva ryB),
+     girado em 'rot' graus em volta de (cx, meio). A prévia enrola a arte de exemplo igual ao site. */
+  const MFW = 1061, MFH = 480, M_GAP = 32 * Math.PI / 180, M_M0 = .008, M_M1 = .0092;
+  let arteFrame = null;
+  (async () => {
+    try {
+      const im = await loadImg('../' + CANECAS_ARTE), c = document.createElement('canvas'); c.width = MFW; c.height = MFH;
+      const g = c.getContext('2d', { willReadFrequently: true }), ia = im.width / im.height, fa = MFW / MFH; let dw, dh;
+      if (ia > fa) { dh = MFH; dw = dh * ia; } else { dw = MFW; dh = dw / ia; }
+      g.imageSmoothingQuality = 'high'; g.drawImage(im, (MFW - dw) / 2, (MFH - dh) / 2, dw, dh); arteFrame = g.getImageData(0, 0, MFW, MFH).data;
+      if (E.key && E.sc.kind === 'c' && tool === 'zona') render();
+    } catch (e) { /* sem arte de exemplo: só os contornos */ }
+  })();
+  const mugPiv = (m) => [m.cx, (m.yTopC + m.yBotC) / 2];
+  const hndOf = (m) => m.handle || (m.half === 0 ? -1 : 1);
+  function mugImg(m, xu, yu) { const f = (m.rot || 0) * Math.PI / 180, c = Math.cos(f), sn = Math.sin(f), [px, py] = mugPiv(m), dx = xu - px, dy = yu - py; return [px + dx * c - dy * sn, py + dx * sn + dy * c]; }
+  function mugUp(m, x, y) { const f = (m.rot || 0) * Math.PI / 180, c = Math.cos(f), sn = Math.sin(f), [px, py] = mugPiv(m), dx = x - px, dy = y - py; return [px + dx * c + dy * sn, py - dx * sn + dy * c]; }
+  function arteCanecas(g) {
+    if (!arteFrame || !E.mugs) return;
+    const W = E.W, H = E.H, span = Math.PI - M_GAP, vs = 1 - M_M0 - M_M1, hw = MFW / 2;
+    for (const m of E.mugs) {
+      const hnd = hndOf(m), os = -hnd, off = (m.half != null ? m.half : hnd > 0 ? 1 : 0) * hw;
+      let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
+      for (const [ux, uy] of [[m.cx - m.R - 8, m.yTopC - m.ryT - 8], [m.cx + m.R + 8, m.yTopC - m.ryT - 8], [m.cx - m.R - 8, m.yBotC + 8], [m.cx + m.R + 8, m.yBotC + 8]]) { const [ix, iy] = mugImg(m, ux, uy); bx0 = Math.min(bx0, ix); bx1 = Math.max(bx1, ix); by0 = Math.min(by0, iy); by1 = Math.max(by1, iy); }
+      const x0 = Math.max(0, Math.floor(bx0)), x1 = Math.min(W - 1, Math.ceil(bx1)), y0 = Math.max(0, Math.floor(by0)), y1 = Math.min(H - 1, Math.ceil(by1)), w = x1 - x0 + 1, h = y1 - y0 + 1;
+      if (w < 2 || h < 2) continue;
+      const id = new ImageData(w, h), o = id.data;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const [xu, yu] = mugUp(m, x + .5, y + .5); let s = (xu - m.cx) / m.R; const so = s * os;
+        if (so >= 1) { if ((so - 1) * m.R > 3.5) continue; s = os * .9995; } else if (so <= -1) continue;
+        const k = Math.sqrt(1 - s * s), th = Math.asin(s), d = os > 0 ? Math.PI / 2 - th : th + Math.PI / 2; if (d > span) continue;
+        const t = d / span, uu = hnd < 0 ? 1 - t : t, yT = m.yTopC - m.ryT * (1 - k), yB = m.yBotC - m.ryB * (1 - k), v = (yu - yT) / (yB - yT);
+        if (v < M_M0 || v > 1 - M_M1) continue;
+        const fx = Math.min(MFW - 1, Math.max(0, (off + uu * hw) | 0)), fy = Math.min(MFH - 1, Math.max(0, ((v - M_M0) / vs * MFH) | 0)), j = (fy * MFW + fx) * 4, q = ((y - y0) * w + (x - x0)) * 4;
+        o[q] = arteFrame[j]; o[q + 1] = arteFrame[j + 1]; o[q + 2] = arteFrame[j + 2]; o[q + 3] = arteFrame[j + 3] * .96;
+      }
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(id, 0, 0);
+      g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(c, x0, y0); g.restore();
+    }
+  }
+  function mugAlcas(m) {
+    const o = -hndOf(m), mid = (m.yTopC + m.yBotC) / 2, rz = Math.max(46, (m.yBotC - m.yTopC) * .16);
+    return [['mover', m.cx, mid], ['Re', m.cx - m.R, mid], ['Rd', m.cx + m.R, mid], ['tC', m.cx, m.yTopC], ['tL', m.cx + o * m.R, m.yTopC - m.ryT],
+      ['bC', m.cx, m.yBotC], ['bL', m.cx + o * m.R, m.yBotC - m.ryB], ['rot', m.cx, m.yTopC - m.ryT - rz]].map(([id, u, v]) => [id, ...mugImg(m, u, v)]);
+  }
+  function contornoCaneca(x, m) {
+    x.beginPath();
+    for (let i = 0; i <= 40; i++) { const s = -1 + i / 20, k = Math.sqrt(Math.max(0, 1 - s * s)), [a, b] = mugImg(m, m.cx + s * m.R, m.yTopC - m.ryT * (1 - k)); i ? x.lineTo(a, b) : x.moveTo(a, b); }
+    for (let i = 0; i <= 40; i++) { const s = 1 - i / 20, k = Math.sqrt(Math.max(0, 1 - s * s)), [a, b] = mugImg(m, m.cx + s * m.R, m.yBotC - m.ryB * (1 - k)); x.lineTo(a, b); }
+    x.closePath();
+  }
+  function desenhaCanecas(x, k) {
+    if (!E.mugs) return;
+    E.mugs.forEach((m, i) => {
+      const sel = i === E.mugSel; contornoCaneca(x, m);
+      x.lineWidth = 3.5 * k; x.strokeStyle = '#fff'; x.stroke(); x.lineWidth = 1.8 * k; x.setLineDash(sel ? [] : [8 * k, 6 * k]); x.strokeStyle = sel ? '#873fa0' : '#666'; x.stroke(); x.setLineDash([]);
+      const hx = mugImg(m, m.cx - hndOf(m) * -1 * (m.R + 26), (m.yTopC + m.yBotC) / 2);   // seta indicando o lado da alça
+      x.fillStyle = sel ? '#873fa0' : '#666'; x.font = `bold ${15 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      const [lx, ly] = mugImg(m, m.cx, m.yBotC + 22); x.fillText(`Caneca ${i + 1}`, lx, ly + 6 * k); x.fillText(hndOf(m) > 0 ? '⟩ alça' : 'alça ⟨', hx[0] + hndOf(m) * 14 * k, hx[1]);
+      if (!sel) return;
+      const al = mugAlcas(m), r = al.find((a) => a[0] === 'rot'), tc = al.find((a) => a[0] === 'tC');
+      x.beginPath(); x.moveTo(tc[1], tc[2]); x.lineTo(r[1], r[2]); x.lineWidth = 1.5 * k; x.strokeStyle = '#873fa0'; x.stroke();
+      for (const [id, hx2, hy2] of al) {
+        x.beginPath(); if (id === 'mover') x.rect(hx2 - 9 * k, hy2 - 9 * k, 18 * k, 18 * k); else x.arc(hx2, hy2, (id === 'rot' ? 10 : 7.5) * k, 0, 7);
+        x.fillStyle = id === 'rot' ? '#873fa0' : '#fff'; x.fill(); x.lineWidth = 2.2 * k; x.strokeStyle = id === 'rot' ? '#fff' : '#873fa0'; x.stroke();
+        if (id === 'rot') { x.fillStyle = '#fff'; x.font = `bold ${13 * k}px sans-serif`; x.fillText('↻', hx2, hy2 + .5 * k); }
+        if (id === 'mover') { x.fillStyle = '#873fa0'; x.font = `bold ${12 * k}px sans-serif`; x.fillText('✥', hx2, hy2 + .5 * k); }
+      }
+    });
+  }
+  function alcaSob(x, y) { const m = E.mugs && E.mugs[E.mugSel]; if (!m) return null; const r = 13 / Z.z; for (const [id, hx, hy] of mugAlcas(m)) if (Math.hypot(hx - x, hy - y) < r) return id; return null; }
+  function canecaSob(x, y) { if (!E.mugs) return -1; for (let i = E.mugs.length - 1; i >= 0; i--) { const q = E.mugs[i], [u, v] = mugUp(q, x, y); if (Math.abs(u - q.cx) <= q.R && v >= q.yTopC - q.ryT && v <= q.yBotC) return i; } return -1; }
+  function cursorCaneca(x, y) { const a = alcaSob(x, y); if (a) return { mover: 'move', Re: 'ew-resize', Rd: 'ew-resize', tC: 'ns-resize', bC: 'ns-resize', tL: 'ns-resize', bL: 'ns-resize', rot: 'grab' }[a]; return canecaSob(x, y) >= 0 ? 'move' : 'default'; }
+  function mugDown(x, y) {
+    if (!E.mugs || !E.mugs.length) { toast('Nenhuma caneca marcada ainda: use “Recalcular com IA” ou “+ Caneca”.'); return; }
+    let id = alcaSob(x, y);
+    if (!id) { const i = canecaSob(x, y); if (i < 0) return; E.mugSel = i; id = 'mover'; painelCanecas(); }
+    drag = { t: 'mug', id, m0: { ...E.mugs[E.mugSel] }, p0: [x, y] }; overlay();
+  }
+  function mugMove(x, y, fino) {
+    const d = drag, m0 = d.m0, m = E.mugs[E.mugSel], [u, v] = mugUp(m0, x, y), [, v0] = mugUp(m0, d.p0[0], d.p0[1]), lim = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
+    switch (d.id) {
+      case 'mover': Object.assign(m, { cx: m0.cx + x - d.p0[0], yTopC: m0.yTopC + y - d.p0[1], yBotC: m0.yBotC + y - d.p0[1] }); break;
+      case 'Re': case 'Rd': m.R = Math.max(12, Math.abs(u - m0.cx)); break;
+      case 'tC': m.yTopC = Math.min(m0.yBotC - 24, m0.yTopC + v - v0); break;
+      case 'bC': m.yBotC = Math.max(m0.yTopC + 24, m0.yBotC + v - v0); break;
+      case 'tL': m.ryT = lim(m0.yTopC - v, 0, m0.R * .8); break;
+      case 'bL': m.ryB = lim(m0.yBotC - v, 0, m0.R * .8); break;
+      case 'rot': { const [px, py] = mugPiv(m0); let a = Math.atan2(x - px, py - y) * 180 / Math.PI; if (!fino && Math.abs(a) < 1) a = 0; m.rot = Math.round(a * 10) / 10; break; }
+    }
+    E.mugsMudou = true; render();
+  }
+  const arred = (m) => { for (const k of ['cx', 'R', 'yTopC', 'ryT', 'yBotC', 'ryB']) m[k] = Math.round(m[k] * 10) / 10; m.rot = Math.round((m.rot || 0) * 100) / 100; return m; };
+  function mugFim() { E.mugs.forEach(arred); E.dirty = true; painel(); render(); }
+
+  /* comandos de texto: frases simples são entendidas aqui mesmo; o resto vai para a IA de texto (Groq) */
+  const NOMES_OP = { x: 'horizontal', y: 'vertical', largura: 'largura', altura: 'altura', topo: 'borda de cima', base: 'borda de baixo', curvaTopo: 'curva de cima', curvaBase: 'curva de baixo', giro: 'giro' };
+  function entenderLocal(txt) {
+    const t = txt.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(), m = E.mugs[E.mugSel], Hm = m.yBotC - m.yTopC, Wm = 2 * m.R;
+    let caneca = 'sel';
+    if (/\b(ambas|as duas|todas|as canecas)\b/.test(t)) caneca = 'todas';
+    else { const c = t.match(/caneca\s*(\d)/); if (c) caneca = +c[1]; else if (/caneca da esquerda/.test(t)) caneca = 1; else if (/caneca da direita/.test(t)) caneca = E.mugs.length; }
+    const t2 = t.replace(/caneca\s*(da|\d)\s*(esquerda|direita)?/g, ' ');
+    if (/\b(e|depois|tambem|mas)\b|,|;/.test(t2)) return null;            // frase composta: a IA entende melhor
+    const num = t2.match(/(-?\d+(?:[.,]\d+)?)\s*(px|%|graus?|°)?/), val = num ? Math.abs(parseFloat(num[1].replace(',', '.'))) : null;
+    const qt = (base, pad) => (val == null ? base * pad : num[2] === '%' ? base * val / 100 : val);
+    const ops = []; let alca = null;
+    const mais = /(aument|maior|amplia|cresc|alarg|estic|mais (larg|alt|comprid))/.test(t2), menos = /(diminu|menor|reduz|estreit|encolh|menos (larg|alt|comprid))/.test(t2);
+    if (/alca/.test(t2) && /(esquerda|direita)/.test(t2) && !/(mov|desloc|empurr|lev|pass|arrast)/.test(t2)) alca = /esquerda/.test(t2) ? 'esquerda' : 'direita';
+    else if (/(gir|rotac|inclin|tort)/.test(t2)) { const g = val == null ? 1 : val; ops.push({ campo: 'giro', delta: /(esquerda|anti)/.test(t2) ? -g : g }); }
+    else if (mais || menos) {
+      const sg = mais ? 1 : -1, larg = /larg/.test(t2), alt = /(altura|alta|comprid)/.test(t2);
+      if (larg || !alt) ops.push({ campo: 'largura', delta: sg * qt(Wm, .04) });
+      if (alt || !larg) ops.push({ campo: 'altura', delta: sg * qt(Hm, .04) });
+    } else {
+      const parte = /(topo|borda de cima|parte de cima|superior)/.test(t2) ? 'topo' : /(base|borda de baixo|parte de baixo|inferior)/.test(t2) ? 'base' : null;
+      if (/(sub|para cima|pra cima|acima|levant)/.test(t2)) ops.push({ campo: parte || 'y', delta: -qt(Hm, .02) });
+      else if (/(desc|para baixo|pra baixo|abaix)/.test(t2)) ops.push({ campo: parte || 'y', delta: qt(Hm, .02) });
+      else if (/esquerda/.test(t2)) ops.push({ campo: 'x', delta: -qt(Wm, .02) });
+      else if (/direita/.test(t2)) ops.push({ campo: 'x', delta: qt(Wm, .02) });
+    }
+    return ops.length || alca ? { caneca, ops, alca } : null;
+  }
+  function aplicarOps(j) {
+    const n = E.mugs.length, c = j.caneca;
+    const alvo = c === 'todas' ? E.mugs.map((_, i) => i) : (typeof c === 'number' || /^\d+$/.test(String(c))) ? [Math.min(n, Math.max(1, +c)) - 1] : [E.mugSel];
+    const feito = [];
+    for (const i of alvo) {
+      const m = E.mugs[i];
+      for (const op of j.ops || []) {
+        let d = +op.delta; if (!isFinite(d) || !d) continue;
+        d = op.campo === 'giro' ? Math.max(-45, Math.min(45, d)) : Math.max(-600, Math.min(600, d));
+        switch (op.campo) {
+          case 'x': m.cx += d; break; case 'y': m.yTopC += d; m.yBotC += d; break;
+          case 'largura': m.R = Math.max(12, m.R + d / 2); break; case 'altura': m.yTopC -= d / 2; m.yBotC += d / 2; break;
+          case 'topo': m.yTopC = Math.min(m.yBotC - 24, m.yTopC + d); break; case 'base': m.yBotC = Math.max(m.yTopC + 24, m.yBotC + d); break;
+          case 'curvaTopo': m.ryT = Math.max(0, Math.min(m.R * .8, m.ryT + d)); break; case 'curvaBase': m.ryB = Math.max(0, Math.min(m.R * .8, m.ryB + d)); break;
+          case 'giro': m.rot = (m.rot || 0) + d; break; default: continue;
+        }
+        feito.push(`${NOMES_OP[op.campo]} ${d > 0 ? '+' : ''}${op.campo === 'giro' ? d.toFixed(1) + '°' : Math.round(d) + ' px'}`);
+      }
+      if (j.alca === 'esquerda' || j.alca === 'direita') { m.handle = j.alca === 'esquerda' ? -1 : 1; m.half = m.handle > 0 ? 1 : 0; feito.push('alça à ' + j.alca); }
+      arred(m);
+    }
+    return { feito: [...new Set(feito)], alvo };
+  }
+  async function comandoCaneca() {
+    const txt = $('mugCmd').value.trim(); if (!txt || !E.mugs || !E.mugs.length) return;
+    $('mugCmdBtn').disabled = true; let j = entenderLocal(txt), quem = 'local';
+    if (!j) {
+      $('mugStatus').textContent = 'A IA está interpretando o comando…';
+      try { j = await IA.comandoCaneca(txt, E.mugs, E.mugSel, E.W, E.H); quem = 'ia'; } catch (e) { j = null; $('mugStatus').textContent = 'IA de texto indisponível (' + e.message + ').'; }
+    }
+    $('mugCmdBtn').disabled = false;
+    if (!j) { if (quem === 'local' && !$('mugStatus').textContent.startsWith('IA')) $('mugStatus').textContent = ''; toast('Não entendi o comando. Ex.: “suba 10 px”, “mais larga 5%”, “gire 2 graus para a direita”, “alça à esquerda”.', true); return; }
+    const r = aplicarOps(j);
+    if (!r.feito.length) { $('mugStatus').textContent = 'Nada para mudar nesse comando.'; return; }
+    E.mugsMudou = true; E.dirty = true; if (tool !== 'zona') setTool('zona');
+    $('mugStatus').textContent = `${quem === 'ia' ? 'IA' : 'Entendi'}: ${r.alvo.map((i) => 'caneca ' + (i + 1)).join(', ')} → ${r.feito.join(' · ')}. Desfaça com o comando oposto ou arraste as alças.`;
+    $('mugCmd').value = ''; painel(); render();
+  }
+  function painelCanecas() {
+    const c = E.sc && E.sc.kind === 'c'; $('cardCanecas').hidden = !c; if (!c) return;
+    const n = E.mugs.length; if (E.mugSel >= n) E.mugSel = Math.max(0, n - 1);
+    $('mugLista').innerHTML = n ? E.mugs.map((m, i) => `<button type="button" class="chip${i === E.mugSel ? ' on' : ''}" data-i="${i}">Caneca ${i + 1}</button>`).join('') : '<span class="hint">Nenhuma caneca marcada.</span>';
+    const m = E.mugs[E.mugSel];
+    $('mugAlca').disabled = $('mugDel').disabled = !m; $('mugAlca').textContent = m ? `Alça: ${hndOf(m) > 0 ? 'direita' : 'esquerda'} ⇄` : 'Alça';
+    $('mugCmdBtn').disabled = !n; $('mugReset').disabled = !(E.sc.base && E.sc.base.mugs) || JSON.stringify(E.mugs) === JSON.stringify(E.sc.base.mugs);
+  }
+  $('mugLista').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; E.mugSel = +b.dataset.i; painelCanecas(); if (tool !== 'zona') setTool('zona'); else render(); };
+  $('mugAlca').onclick = () => { const m = E.mugs[E.mugSel]; if (!m) return; m.handle = -hndOf(m); m.half = m.handle > 0 ? 1 : 0; E.mugsMudou = true; E.dirty = true; painel(); render(); };
+  $('mugAdd').onclick = () => {
+    const b = E.mugs[E.mugSel], W = E.W, H = E.H;
+    const m = b ? { ...b, cx: Math.min(W - b.R, b.cx + b.R * 2.3), handle: 1, half: 1 } : { cx: W / 2, R: Math.round(W * .15), yTopC: Math.round(H * .36), ryT: Math.round(W * .015), yBotC: Math.round(H * .74), ryB: Math.round(W * .03), rot: 0, handle: 1, half: 1 };
+    E.mugs.push(arred(m)); E.mugSel = E.mugs.length - 1; E.mugsMudou = true; E.dirty = true; if (tool !== 'zona') setTool('zona'); painel(); render();
+  };
+  $('mugDel').onclick = () => { if (!E.mugs[E.mugSel]) return; E.mugs.splice(E.mugSel, 1); E.mugSel = Math.max(0, E.mugSel - 1); E.mugsMudou = true; E.dirty = true; painel(); render(); };
+  $('mugIA').onclick = () => {
+    if (!E.alpha.some((v) => v > 127)) { toast('Crie a máscara primeiro (Reconhecer produto): a área da arte é calculada a partir dela.', true); return; }
+    const g = MugFit.calcular(E.alpha, E.W, E.H, (E.mugs && E.mugs.length) || E.sc.qtd || 0);
+    if (!g.length) { toast('Não encontrei canecas na máscara.', true); return; }
+    E.mugs = g; E.mugSel = 0; E.mugsMudou = true; E.dirty = true; if (tool !== 'zona') setTool('zona'); painel(); render();
+    toast(`Área da arte calculada para ${g.length} caneca(s) ✓ Confira na prévia e ajuste se precisar.`);
+  };
+  $('mugReset').onclick = () => { if (!E.sc.base || !E.sc.base.mugs) return; E.mugs = JSON.parse(JSON.stringify(E.sc.base.mugs)); E.mugSel = 0; E.mugsMudou = true; E.dirty = true; painel(); render(); };
+  $('mugCmdBtn').onclick = comandoCaneca;
+  $('mugCmd').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); comandoCaneca(); } };
 
   /* ================= zoom / pan / ferramentas ================= */
   const Z = { z: 1, tx: 0, ty: 0 };
@@ -456,6 +661,7 @@
     if (!E.key) return; ov.setPointerCapture(e.pointerId); const [x, y] = pt(e);
     if (tool === 'mao' || espaco || e.button === 1) { drag = { t: 'pan', sx: e.clientX, sy: e.clientY, tx: Z.tx, ty: Z.ty }; return; }
     if (tool === 'ajuste') { if (E.recorte) iniciaAjuste(x, y); return; }
+    if (tool === 'zona' && E.sc.kind === 'c' && E.camada !== 'recorte') { mugDown(x, y); return; }
     if (x < 0 || y < 0 || x >= E.W || y >= E.H) return;
     if (E.camada === 'recorte') {
       if (e.button === 2 || ((tool === 'pos' || tool === 'neg') && e.altKey)) { let k = -1, bd = 30 / Z.z; E.rc.pts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; k = i; } }); if (k >= 0) { E.rc.pts.splice(k, 1); rcRefazer(); } return; }
@@ -473,8 +679,9 @@
   });
   ov.addEventListener('pointermove', (e) => {
     if (!E.key) return; const [x, y] = pt(e); cursor = [x, y];
-    if (!drag) { if (tool === 'add' || tool === 'del') overlay(); if (tool === 'ajuste') ov.style.cursor = cursorAjuste(x, y); return; }
+    if (!drag) { if (tool === 'add' || tool === 'del') overlay(); if (tool === 'ajuste') ov.style.cursor = cursorAjuste(x, y); if (tool === 'zona' && E.sc.kind === 'c') ov.style.cursor = cursorCaneca(x, y); return; }
     if (drag.t === 'ajuste') { moveAjuste(x, y, e.shiftKey); return; }
+    if (drag.t === 'mug') { mugMove(x, y, e.shiftKey); return; }
     if (drag.t === 'pan') { Z.tx = drag.tx + e.clientX - drag.sx; Z.ty = drag.ty + e.clientY - drag.sy; aplicaZ(); }
     else if (drag.t === 'brush') { pinta(drag.last[0], drag.last[1], x, y); drag.last = [x, y]; }
     else if (drag.t === 'zona') { const a = Math.max(0, Math.min(drag.x0, x)) / E.W, b = Math.max(0, Math.min(drag.y0, y)) / E.H, c = Math.min(E.W, Math.max(drag.x0, x)) / E.W, d = Math.min(E.H, Math.max(drag.y0, y)) / E.H; zDrag = [a, b, c - a, d - b]; overlay(); }
@@ -482,6 +689,7 @@
   const fim = () => {
     if (!drag) return;
     if (drag.t === 'ajuste') { fimAjuste(); drag = null; overlay(); return; }
+    if (drag.t === 'mug') { drag = null; mugFim(); return; }
     if (drag.t === 'brush') { if (E.camada === 'recorte') { rcRelatorio(); render(); } else { E.dirty = true; push(); painel(); render(); } }
     if (drag.t === 'zona' && zDrag && zDrag[2] > .03 && zDrag[3] > .03) { E.zona = zDrag.map((v) => Math.round(v * 1e4) / 1e4); E.dirty = true; push(); painel(); }
     zDrag = null; drag = null; overlay();
@@ -637,10 +845,13 @@
     const s = E.sc; if (!s) return;
     $('scName').textContent = s.nome; $('scMeta').textContent = `${TIPOS[s.tipo] || ''}${s.kind === 'g' ? ' · cena ' + p2(s.isNew ? s.id : s.id) : ' · ' + s.id}${s.isNew ? ' · novo' : ''}${s.deleted ? ' · marcado para excluir' : ''}`;
     $('fNome').value = s.nome; $('fTipo').value = s.tipo === 'caneca' ? 'masculina' : s.tipo;
+    $('fTipo').closest('label').hidden = s.kind === 'c';
     $('btnSeparar').disabled = (s.kind === 'g' && !!E.recorte) || !!s.nativaSemFundo;
     $('btnSeparar').textContent = s.kind === 'c' && E.mugRecorte ? '✂ Ajustar recorte do fundo' : '✂ Separar do fundo';
-    $('fTipo').disabled = s.kind === 'c'; $('btnTroca').disabled = s.kind === 'c'; $('btnDel').textContent = s.deleted ? 'Restaurar cenário' : 'Excluir cenário'; $('btnDel').disabled = s.kind === 'c';
-    $('zonaInfo').textContent = s.kind === 'c' ? 'Canecas: a geometria (posição e tamanho de cada caneca) continua a do site; aqui você ajusta a máscara de cor.' : E.zona ? `Área da estampa: ${E.zona.map((v) => Math.round(v * 100) + '%').join(' · ')}. Use a ferramenta ▭ para redesenhar.` : 'Sem área da estampa ainda: ela é criada sozinha com a máscara (ou desenhe com ▭).';
+    $('fTipo').disabled = s.kind === 'c'; $('btnTroca').disabled = s.kind === 'c'; $('btnDel').textContent = s.deleted ? 'Restaurar cenário' : 'Excluir cenário'; $('btnDel').disabled = s.kind === 'c' && !s.isNew;
+    document.querySelector('.tools [data-t="zona"] span').textContent = s.kind === 'c' ? 'Área da arte' : 'Área da estampa';
+    painelCanecas();
+    $('zonaInfo').textContent = s.kind === 'c' ? (E.mugs.length ? `Área da arte: ${E.mugs.length} caneca(s) marcada(s)${E.mugsMudou ? ' (alterada)' : ''}. Ajuste no cartão “Área da arte nas canecas”.` : 'Ainda sem área da arte: ela é calculada sozinha depois da máscara (ou use “Recalcular com IA”).') + (s.isNew ? ` Tema na vitrine: ${TEMAS[s.tema] || s.tema || '—'}.` : '') : E.zona ? `Área da estampa: ${E.zona.map((v) => Math.round(v * 100) + '%').join(' · ')}. Use a ferramenta ▭ para redesenhar.` : 'Sem área da estampa ainda: ela é criada sozinha com a máscara (ou desenhe com ▭).';
     $('sugs').innerHTML = E.sugs.map((x, i) => `<div class="sug"><b>${i + 1}</b><span>Área branca que pode ser do produto (${x.motivo}).</span><button type="button" data-s="${i}" data-a="inc">Incluir</button><button type="button" data-s="${i}" data-a="ign">Ignorar</button></div>`).join('');
     $('btnSalvar').disabled = !E.dirty; $('btnDesc').disabled = !s.draft && !E.dirty; painelFundo();
     E.alphaVer = (E.alphaVer || 0) + 1; corCache = null;
@@ -656,9 +867,12 @@
     if (!E.key) return;
     if (!E.alpha.some((v) => v > 127)) { toast('A máscara está vazia. Crie a máscara antes de salvar.', true); return; }
     if (E.sc.kind === 'g' && !E.zona) { toast('Desenhe a área da estampa (ferramenta ▭) antes de salvar.', true); return; }
+    if (E.sc.kind === 'c' && !(E.mugs && E.mugs.length)) { toast('Marque a área da arte (Recalcular com IA ou + Caneca) antes de salvar.', true); return; }
     busy(true, 'Salvando…');
     const s = E.sc, rec = { ...(s.draft || {}), pendente: true, key: s.key, kind: s.kind, id: s.id, nome: s.nome, tipo: s.tipo, isNew: !!s.isNew, deleted: !!s.deleted, manPts: E.manPts, maskBlob: await maskBlob() };
     if (s.kind === 'g') Object.assign(rec, { zona: E.zona }, calibrar());
+    if (s.kind === 'c' && (E.mugsMudou || s.isNew || (s.draft && s.draft.mugs))) { rec.mugs = JSON.parse(JSON.stringify(E.mugs.map(arred))); E.mugsMudou = false; }
+    if (s.kind === 'c') Object.assign(rec, { W: E.W, H: E.H });
     if (s.kind === 'c' && E.mugRecorte && E.mugRecMudou) {   // caneca separada do fundo: PNG com transparência, mesmo tamanho da foto
       const c = document.createElement('canvas'); c.width = E.W; c.height = E.H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(E.img, 0, 0);
       const id = g.getImageData(0, 0, E.W, E.H); for (let i = 0; i < E.W * E.H; i++) id.data[i * 4 + 3] = E.mugRecorte[i]; g.putImageData(id, 0, 0);
@@ -683,8 +897,9 @@
     await abrir(s.key);
   };
   $('btnDel').onclick = async () => {
-    const s = E.sc; if (!s || s.kind !== 'g') return;
+    const s = E.sc; if (!s) return;
     if (s.isNew) { $('btnDesc').onclick(); return; }
+    if (s.kind !== 'g') return;
     const rec = { ...(s.draft || { key: s.key, kind: 'g', id: s.id, nome: s.nome, tipo: s.tipo }), deleted: !s.deleted, pendente: true };
     if (!rec.deleted && !rec.maskBlob && !rec.imageBlob) { await Store.del(s.key); drafts.delete(s.key); } else { await Store.put(rec); drafts.set(s.key, rec); }
     E.sc = scene(s.key); painel(); renderList(); contarPendentes(); toast(rec.deleted ? 'Marcado para excluir (vale na próxima publicação)' : 'Cenário restaurado');
@@ -700,9 +915,11 @@
     const fundosArq = (id, fs) => (fs || []).filter((f) => f.img).map((f) => `assets/fundos/cena-${p2(id)}-${f.id}.webp`);
     for (const d of pend) {
       if (d.kind === 'c') {
+        if (d.isNew && d.deleted) continue;
+        if (d.isNew && d.imageBlob) { files.push({ name: `assets/canecas/${d.id}.${d.cutoutNova ? 'png' : 'webp'}`, data: d.imageBlob }); if (d.thumbBlob) files.push({ name: `assets/canecas/thumbs/${d.id}.webp`, data: d.thumbBlob }); }
         if (d.maskBlob) files.push({ name: `assets/canecas/mascaras/${d.id}.webp`, data: d.maskBlob });
         if (d.recorteCaneca && d.mugCutBlob) files.push({ name: `assets/canecas/recortes/${d.id}.png`, data: d.mugCutBlob });
-        leia.push(`caneca "${d.nome}"${d.recorteCaneca ? ' (separada do fundo)' : ''}`); mudouCanecas = true; continue;
+        leia.push(`${d.isNew ? 'NOVA ' : ''}caneca "${d.nome}"${d.recorteCaneca ? ' (separada do fundo)' : ''}${d.mugs && !d.isNew ? ' (área da arte ajustada)' : ''}`); mudouCanecas = true; continue;
       }
       const n = p2(d.id), b = baseDe(d.id), bFundos = b && b.recorte ? fundosArq(d.id, b.fundos) : [];
       if (d.deleted) { if (!d.isNew) { del.push(`assets/cena-${n}.webp`, `assets/thumbs/cena-${n}.webp`, `assets/mascaras/cena-${n}.webp`, `assets/recortes/cena-${n}.png`, ...bFundos); leia.push(`EXCLUÍDO cena ${n} · ${d.nome}`); mudouLista = true; } continue; }
@@ -727,13 +944,34 @@
       files.push({ name: 'data/cenarios.js', data: 'const CENARIOS=' + JSON.stringify(lista) + ';' });
     }
     if (mudouCanecas) {                                        // ajustes das canecas (sem mexer no canecas.js original)
-      const aj = JSON.parse(JSON.stringify(typeof CANECAS_AJUSTES !== 'undefined' ? CANECAS_AJUSTES : {}));
+      const cp = (o) => JSON.parse(JSON.stringify(o));
+      const aj = cp(typeof CANECAS_AJUSTES !== 'undefined' ? CANECAS_AJUSTES : {});
+      const novas = cp(typeof CANECAS_NOVAS !== 'undefined' ? CANECAS_NOVAS : {}), novasMeta = cp(typeof CANECAS_NOVAS_META !== 'undefined' ? CANECAS_NOVAS_META : {});
+      let ordem = Math.max(0, ...Object.values(CANECAS_META).map((m) => m.order || 0), ...Object.values(novasMeta).map((m) => m.order || 0));
       for (const d of ds.filter((d) => d.kind === 'c')) {
-        const pend1 = d.pendente !== false, ver = pend1 ? V : (d.v || (aj[d.id] && aj[d.id].v) || V), cur = aj[d.id] || {};
-        if (d.recorteCaneca) aj[d.id] = { ...cur, src: `assets/canecas/recortes/${d.id}.png`, cutout: true, fundoOriginal: cur.fundoOriginal || CANECAS_SCENES[d.id].src, mask: `assets/canecas/mascaras/${d.id}.webp`, v: ver };
-        else aj[d.id] = { ...cur, v: ver };
+        const pend1 = d.pendente !== false, ver = pend1 ? V : (d.v || (aj[d.id] && aj[d.id].v) || (novas[d.id] && novas[d.id].v) || V), cur = aj[d.id] || {};
+        if (d.isNew) {                                         // cenário novo: entra no site junto com os do canecas.js
+          if (d.deleted || !d.mugs || !d.mugs.length) continue;
+          const foto = `assets/canecas/${d.id}.${d.cutoutNova ? 'png' : 'webp'}`;
+          novas[d.id] = { name: d.nome, width: d.W || 1254, height: d.H || 1254, mugs: d.mugs, src: d.recorteCaneca ? `assets/canecas/recortes/${d.id}.png` : foto, ...(d.cutoutNova || d.recorteCaneca ? { cutout: true } : {}), ...(d.recorteCaneca ? { fundoOriginal: foto } : {}), mask: `assets/canecas/mascaras/${d.id}.webp`, v: ver };
+          novasMeta[d.id] = { theme: d.tema || 'livre', order: (novasMeta[d.id] && novasMeta[d.id].order) || ++ordem, thumb: `assets/canecas/thumbs/${d.id}.webp` };
+          continue;
+        }
+        const base = CANECAS_SCENES[d.id] || {}, a = { ...cur, v: ver };
+        if (d.recorteCaneca) Object.assign(a, { src: `assets/canecas/recortes/${d.id}.png`, cutout: true, fundoOriginal: cur.fundoOriginal || base.fundoOriginal || base.src, mask: `assets/canecas/mascaras/${d.id}.webp` });
+        if (d.mugs) a.mugs = d.mugs;
+        if (d.nome && d.nome !== (cur.name || base.name)) a.name = d.nome;
+        aj[d.id] = a;
       }
-      files.push({ name: 'data/canecas-ajustes.js', data: `/* Ajustes de cenários de caneca feitos pelo admin (gerado automaticamente — não precisa editar à mão).\n   Ex.: cena separada do fundo → src aponta para o recorte (PNG) e fundoOriginal guarda a foto original. */\nconst CANECAS_AJUSTES=${JSON.stringify(aj)};\nfor(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES[k],CANECAS_AJUSTES[k]);\n` });
+      files.push({ name: 'data/canecas-ajustes.js', data: `/* Ajustes de cenários de caneca feitos pelo admin (gerado automaticamente — não precisa editar à mão).
+   CANECAS_NOVAS: cenários criados no admin. CANECAS_AJUSTES: mudanças nos cenários existentes
+   (área da arte "mugs", cena separada do fundo → src aponta para o recorte PNG e fundoOriginal guarda a foto original). */
+const CANECAS_NOVAS=${JSON.stringify(novas)};
+const CANECAS_NOVAS_META=${JSON.stringify(novasMeta)};
+Object.assign(CANECAS_SCENES,CANECAS_NOVAS);Object.assign(CANECAS_META,CANECAS_NOVAS_META);
+const CANECAS_AJUSTES=${JSON.stringify(aj)};
+for(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES[k],CANECAS_AJUSTES[k]);
+` });
     }
     return { files, del, leia, pend, V };
   }
@@ -789,18 +1027,27 @@
   let modo = 'novo';
   const tiposOpt = Object.entries(IA.PRODUTOS).map(([k, v]) => `<option value="${k}">${v.nome}</option>`).join('');
   $('gTipo').innerHTML = tiposOpt; $('upTipo').innerHTML = tiposOpt;
+  $('mTema').innerHTML = Object.entries(TEMAS).map(([k, v]) => `<option value="${k}"${k === 'casa' ? ' selected' : ''}>${v}</option>`).join('');
+  const tipoAtual = () => (document.querySelector('.tabs .on').dataset.m === 'up' ? $('upTipo') : $('gTipo')).value;
+  const mostraTema = () => { $('temaW').hidden = !(modo === 'novo' && IA.ehCaneca(tipoAtual())); };
   function abrirModal(m) {
     modo = m; $('mTit').textContent = m === 'novo' ? 'Novo cenário' : 'Substituir a imagem deste cenário';
+    [...$('gTipo').options, ...$('upTipo').options].forEach((o) => { o.hidden = m !== 'novo' && IA.ehCaneca(o.value); });
     $('upTipoW').hidden = m !== 'novo'; if (m !== 'novo' && E.sc) { $('gTipo').value = E.sc.tipo; }
     $('modal').hidden = false; $('gOpts').innerHTML = ''; $('gStatus').textContent = '';
     if (!$('gTexto').value) $('gTexto').value = IA.promptPadrao($('gTipo').value, '');
+    mostraTema();
   }
   $('btnNovo').onclick = () => abrirModal('novo');
   $('btnTroca').onclick = () => abrirModal('troca');
   $('mFechar').onclick = () => { $('modal').hidden = true; };
   $('modal').onclick = (e) => { if (e.target === $('modal')) $('modal').hidden = true; };
-  document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; [...b.parentElement.children].forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.m-body').forEach((p) => { p.hidden = p.dataset.p !== b.dataset.m; }); };
-  $('gTipo').onchange = () => { $('upTipo').value = $('gTipo').value; };
+  document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; [...b.parentElement.children].forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.m-body').forEach((p) => { p.hidden = p.dataset.p !== b.dataset.m; }); mostraTema(); };
+  $('gTipo').onchange = () => {
+    const ant = $('upTipo').value; $('upTipo').value = $('gTipo').value; mostraTema();
+    if (!$('gTexto').value.trim() || $('gTexto').value === IA.promptPadrao(ant, $('gIdeia').value.trim()) || $('gTexto').value === IA.promptPadrao(ant, '')) $('gTexto').value = IA.promptPadrao($('gTipo').value, $('gIdeia').value.trim());
+  };
+  $('upTipo').onchange = () => { $('gTipo').value = $('upTipo').value; mostraTema(); };
   $('gPrompt').onclick = async () => {
     $('gStatus').textContent = 'A IA está escrevendo o prompt…'; $('gPrompt').disabled = true;
     try { $('gTexto').value = await IA.criarPrompt($('gTipo').value, $('gIdeia').value.trim()); $('gStatus').textContent = 'Prompt pronto. Revise se quiser e gere as imagens.'; }
@@ -856,7 +1103,16 @@
       const ver = 'v' + Date.now(), cutBlob = recorte ? await canvasBlob(c, 'image/png') : null;
       const imageBlob = recorte ? null : await canvasBlob(c, 'image/webp', .92);
       let thumbBlob = null; if (!recorte) { const t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(c, 0, 0, 360, 360); thumbBlob = await canvasBlob(t, 'image/webp', .85); }
-      if (modo === 'novo') {
+      if (modo === 'novo' && IA.ehCaneca(tipo)) {               // cenário novo de caneca(s)
+        const id = 'caneca-' + Date.now().toString(36), key = 'c:' + id, tema = $('mTema').value;
+        const rec = { key, kind: 'c', id, isNew: true, pendente: true, tipo: 'caneca', qtd: IA.PRODUTOS[tipo].caneca, tema, nome: `${TEMAS[tema] || 'Caneca'} · cenário novo`, imgVer: ver, manPts: [], mugs: null, W: S, H: S };
+        if (recorte) {
+          const t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.fillStyle = '#d9d2cb'; tg.fillRect(0, 0, 360, 360); tg.drawImage(c, 0, 0, 360, 360);
+          Object.assign(rec, { cutoutNova: true, nativaSemFundo: true, imageBlob: cutBlob, thumbBlob: await canvasBlob(t, 'image/webp', .85) });
+        } else Object.assign(rec, { imageBlob, thumbBlob });
+        await Store.put(rec); drafts.set(key, rec); filtro = 'nov'; [...$('filtros').children].forEach((x) => x.classList.toggle('on', x.dataset.f === 'nov')); renderList(); await abrir(key);
+        E.dirty = true; $('btnSalvar').disabled = false;
+      } else if (modo === 'novo') {
         const id = nextId(), key = 'n:' + id, rec = { key, kind: 'g', id, isNew: true, pendente: true, tipo, nome: `${IA.PRODUTOS[tipo].nome} · Cenário ${p2(id)}`, imgVer: ver, manPts: [] };
         if (recorte) Object.assign(rec, { recorte: true, cutBlob, cutOrigBlob: origBlob, modelo, fundos: [fundoPadrao(1)] }); else Object.assign(rec, { imageBlob, thumbBlob });
         if (recorte) { const t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.fillStyle = '#d9d2cb'; tg.fillRect(0, 0, 360, 360); tg.drawImage(c, 0, 0, 360, 360); rec.thumbBlob = await canvasBlob(t, 'image/webp', .85); }
@@ -872,7 +1128,7 @@
         E.dirty = true; E.addL = new Uint8Array(W * H); E.delL = new Uint8Array(W * H); corCache = null; compor(); push(); painel(); render(); prepararIA();
       }
       E.autoQuandoPronto = true; busy(false);
-      toast(recorte ? 'Imagem recortada recebida: a máscara fica limitada ao recorte. Escolha o fundo no painel “Fundo do cenário”.' : 'Imagem pronta. A máscara será criada assim que a IA terminar de ler a foto.');
+      toast(modo === 'novo' && IA.ehCaneca(tipo) ? 'Imagem pronta. A IA vai criar a máscara e calcular a área da arte sozinha assim que terminar de ler a foto.' : recorte ? 'Imagem recortada recebida: a máscara fica limitada ao recorte. Escolha o fundo no painel “Fundo do cenário”.' : 'Imagem pronta. A máscara será criada assim que a IA terminar de ler a foto.');
       if (E.samPronto) { E.autoQuandoPronto = false; auto(); }
     } catch (e) { busy(false); toast(e.message, true); }
   }

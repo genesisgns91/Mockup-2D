@@ -25,13 +25,12 @@ const AutoMask = (() => {
     const s = Float32Array.from(Ls).sort(), p60 = s[Math.floor(N * .6)];
     for (let i = 0; i < N; i++) { const r = D[i * 4], g = D[i * 4 + 1], b = D[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); cand[i] = Ls[i] >= p60 && (mx - mn) / (mx + 1) < .12 && (!hint || !hint.alpha || hint.alpha[i]) ? 1 : 0; }
     const c = O.comps(O.erode(cand, W, H, 3), W, H);
-    let best = null, bs = -1;
-    for (const st of c.st) {
-      const cx = (st.x0 + st.x1) / 2 / W - .5, cy = (st.y0 + st.y1) / 2 / H - .5, sc = st.area * (1 - Math.min(.9, Math.hypot(cx, cy) * 1.4)) * (st.border ? .35 : 1);
-      if (sc > bs) { bs = sc; best = st; }
-    }
-    if (!best) { put(W >> 1, H >> 1, Math.round(W * .05)); return ref; }
-    const [x, y, d] = O.interior(c.L, best.id, best, W); put(x, y, Math.max(8, Math.min(60, Math.round(d * .7))));
+    const nota = (st) => { const cx = (st.x0 + st.x1) / 2 / W - .5, cy = (st.y0 + st.y1) / 2 / H - .5; return st.area * (1 - Math.min(.9, Math.hypot(cx, cy) * (hint && hint.produtos > 1 ? .7 : 1.4))) * (st.border ? .35 : 1); };
+    // vários produtos (ex.: duas canecas): as N melhores áreas, desde que cada uma tenha tamanho parecido com a maior
+    const ord = c.st.filter((st) => st.area > N * .002).sort((a, b) => nota(b) - nota(a)), n = Math.max(1, (hint && hint.produtos) || 1);
+    const esc = ord.slice(0, 1); for (const st of ord.slice(1)) { if (esc.length >= n) break; if (st.area > esc[0].area * .3) esc.push(st); }
+    if (!esc.length) { put(W >> 1, H >> 1, Math.round(W * .05)); return ref; }
+    for (const best of esc) { const [x, y, d] = O.interior(c.L, best.id, best, W); put(x, y, Math.max(8, Math.min(60, Math.round(d * .7)))); }
     return ref;
   }
 

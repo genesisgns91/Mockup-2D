@@ -10,9 +10,14 @@ const IA = (() => {
     feminina: { nome: 'Camiseta feminina', en: 'a woman wearing a plain blank pure white fitted crew-neck t-shirt, shown from the chin down to the hips, front view, torso centered' },
     ecobag: { nome: 'Ecobag', en: 'a plain blank pure white canvas tote bag, flat front panel facing the camera, centered, fully visible including both handles' },
     dupla: { nome: 'Dupla (duas camisetas)', en: 'two people side by side, each wearing a plain blank pure white crew-neck t-shirt, both shirts fully visible, front view' },
+    caneca: { nome: 'Caneca (1)', caneca: 1, en: 'one plain blank pure white glossy ceramic coffee mug (classic straight cylindrical 11 oz shape) standing on a surface, seen from the front at eye level, handle visible on the right side, the whole mug fully visible' },
+    caneca2: { nome: 'Canecas (2)', caneca: 2, en: 'two identical plain blank pure white glossy ceramic coffee mugs (classic straight cylindrical 11 oz shape) standing side by side with a small gap, seen from the front at eye level, the left mug handle pointing left and the right mug handle pointing right, both mugs fully visible' },
   };
+  const ehCaneca = (tipo) => !!(PRODUTOS[tipo] && PRODUTOS[tipo].caneca);
   /* regras fixas que tornam a máscara fácil e o resultado realista (vão sempre no final do prompt) */
   const REGRAS = 'The white product has NO print, NO logo, NO text, NO pattern. Nothing covers or overlaps the product: no hands, arms, hair, straps, bags, jewelry or objects in front of it. The whole product is inside the frame with a small margin. Background and clothing around the product are clearly NOT white (use colors with good contrast). Soft diffuse natural light, gentle realistic fabric folds, sharp focus on the product, photorealistic professional product mockup photography, 85mm lens, square 1:1 composition.';
+  const REGRAS_C = 'The white mug has NO print, NO logo, NO text, NO pattern. Nothing covers or overlaps the mug body: no hands, steam, spoons or objects in front of it. The whole mug is inside the frame with a margin, not cropped. The surface and background around the mug are clearly NOT white (use colors with good contrast). Soft natural light, realistic ceramic reflections, sharp focus on the mug, photorealistic product photography.';
+  const regras = (tipo) => (ehCaneca(tipo) ? REGRAS_C : REGRAS);
 
   async function groq(texto) {
     const urls = C.groq; let erro = null;
@@ -36,14 +41,14 @@ const IA = (() => {
     const pedido = `You write prompts for the FLUX image model to create PRODUCT MOCKUP photos.
 Product (mandatory, keep it exactly): ${p.en}.
 Scene idea from the client (Portuguese): "${ideia || 'ambiente moderno e elegante'}".
-Write ONE prompt in English, max 90 words, describing: the setting/background, the person's style (if there is a person) with NON-white clothing on the rest of the body, lighting and mood that match the idea.
+Write ONE prompt in English, max 90 words, describing: the setting/background, ${ehCaneca(tipo) ? 'the surface the mug stands on and decorative objects AROUND (never in front of) the mug' : "the person's style (if there is a person) with NON-white clothing on the rest of the body"}, lighting and mood that match the idea.
 Rules: the product must stay plain pure white, fully visible and unobstructed; never mention prints, logos or text on it; no hands or objects in front of it.
 Answer with the prompt only, no quotes, no explanations.`;
     let t = await groq(pedido);
     t = t.replace(/^["'“”\s]+|["'“”\s]+$/g, '').replace(/^prompt\s*:\s*/i, '');
-    return `${t} ${REGRAS}`;
+    return `${t} ${regras(tipo)}`;
   }
-  const promptPadrao = (tipo, ideia) => `${(PRODUTOS[tipo] || PRODUTOS.masculina).en}, ${ideia ? 'scene: ' + ideia + ', ' : ''}${REGRAS}`;
+  const promptPadrao = (tipo, ideia) => `${(PRODUTOS[tipo] || PRODUTOS.masculina).en}, ${ideia ? 'scene: ' + ideia + ', ' : ''}${regras(tipo)}`;
 
   async function flux(prompt) {
     const urls = C.flux; let erro = null;
@@ -65,5 +70,21 @@ Answer with the prompt only, no quotes, no explanations.`;
     for (let i = 0; i < n; i++) { const p = flux(prompt).then((b) => { cada && cada(i, b); return b; }, (e) => { cada && cada(i, null, e); return null; }); tarefas.push(p); fi = (fi + 1) % C.flux.length; }
     return Promise.all(tarefas);
   }
-  return { PRODUTOS, criarPrompt, promptPadrao, gerar, groq };
+  /* comando em português → ajustes da área da arte nas canecas (JSON). Unidades: px da foto e graus. */
+  async function comandoCaneca(texto, mugs, sel, W, H) {
+    const geo = mugs.map((m, i) => `caneca ${i + 1}${i === sel ? ' (selecionada)' : ''}: centro x=${Math.round(m.cx)}, largura=${Math.round(m.R * 2)}, topo y=${Math.round(m.yTopC)}, base y=${Math.round(m.yBotC)}, curva do topo=${Math.round(m.ryT)}, curva da base=${Math.round(m.ryB)}, giro=${(m.rot || 0).toFixed(1)}°, alça ${m.handle < 0 ? 'esquerda' : 'direita'}`).join('\n');
+    const pedido = `You convert a Portuguese instruction into adjustments of the print area drawn over mugs in a ${W}x${H} px photo (y grows downward).
+Current mugs:
+${geo}
+Instruction: "${texto}"
+Answer ONLY with JSON like {"caneca":"sel","ops":[{"campo":"y","delta":-12}],"alca":null}
+- "caneca": "sel" (selected mug), "todas", or the mug number (1-based) when the instruction names one ("da esquerda" = 1, "da direita" = the last).
+- campos: "x" (move right +, left -), "y" (move down +, up -), "largura" (total width change), "altura" (total height change, grows both ways), "topo" (top edge: + down, - up), "base" (bottom edge: + down, - up), "curvaTopo", "curvaBase" (depth of the top/bottom curve), "giro" (degrees, + clockwise).
+- delta in pixels (degrees for giro). Percentages refer to the mug width (x, largura) or height (y, altura, topo, base). If no amount is given, use about 2%.
+- "alca": "esquerda" or "direita" only if the instruction changes the handle side, else null.`;
+    const t = await groq(pedido), m = t.match(/\{[\s\S]*\}/);
+    if (!m) throw new Error('a IA não devolveu ajustes');
+    const j = JSON.parse(m[0]); if (!Array.isArray(j.ops)) j.ops = []; return j;
+  }
+  return { PRODUTOS, ehCaneca, criarPrompt, promptPadrao, gerar, groq, comandoCaneca };
 })();

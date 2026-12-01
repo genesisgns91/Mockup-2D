@@ -131,6 +131,17 @@
         <div class="btns" style="margin-top:10px"><button class="btn ghost" id="bgPrinc" type="button">Tornar principal</button><button class="btn danger" id="bgDel" type="button">Remover fundo</button></div>
       </section>
 
+      <section class="card" id="cardCanecas" hidden>
+        <h3>☕ Área da arte nas canecas</h3>
+        <p class="hint">Com a ferramenta <b>▭ Área da arte</b>, a arte de exemplo aparece enrolada na caneca. Arraste a caneca (ou ✥) para mover, as alças dos lados para a largura, as de cima e de baixo para a altura e a curva, e <b>↻</b> para girar.</p>
+        <div class="chips" id="mugLista"></div>
+        <div class="btns"><button class="btn ghost" id="mugAlca" type="button">Alça</button><button class="btn ghost" id="mugAdd" type="button">+ Caneca</button><button class="btn ghost" id="mugDel" type="button">Remover</button></div>
+        <button class="btn ghost wide" id="mugIA" type="button" style="margin-top:8px">✨ Recalcular com IA (pela máscara)</button>
+        <label class="field" style="margin-top:10px">Comando para a IA <input id="mugCmd" type="text" placeholder="Ex.: suba 10 px · mais larga 4% · gire 2 graus à direita"></label>
+        <div class="btns"><button class="btn primary" id="mugCmdBtn" type="button">Aplicar comando</button><button class="btn ghost" id="mugReset" type="button">Voltar à do site</button></div>
+        <p class="hint" id="mugStatus"></p>
+      </section>
+
       <section class="card" id="cardDados">
         <h3>Dados do cenário</h3>
         <label class="field">Nome <input id="fNome" type="text"></label>
@@ -157,6 +168,7 @@
     <button class="x" id="mFechar" type="button" aria-label="Fechar">×</button>
     <h2 id="mTit">Novo cenário</h2>
     <div class="tabs"><button data-m="ia" class="on" type="button">Gerar com IA</button><button data-m="up" type="button">Enviar imagem</button></div>
+    <label class="field" id="temaW" hidden>Tema da caneca na vitrine do site <select id="mTema"></select></label>
     <div class="m-body" data-p="ia">
       <div class="two">
         <label class="field">Produto <select id="gTipo"></select></label>
@@ -224,6 +236,7 @@
 <script src="js/sam.js"></script>
 <script src="js/maskops.js"></script>
 <script src="js/automask.js"></script>
+<script src="js/mugfit.js"></script>
 <script src="js/ia.js"></script>
 <script src="js/store.js"></script>
 <script src="js/gh.js"></script>
