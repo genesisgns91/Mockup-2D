@@ -9,6 +9,9 @@ window.ADMIN_CONFIG = {
   /* e-mails que podem entrar como administrador (quando o login estiver ativo) */
   admins: [],
 
+  /* PUBLICAÇÃO DIRETA: repositório onde o botão "Publicar no site" grava as alterações (GitHub Pages atualiza sozinho) */
+  github: { owner: 'genesisgns91', repo: 'Mockup-2D', branch: 'main' },
+
   /* IA de texto (Groq): escreve o prompt ideal da foto. Usadas em rodízio; se uma falhar, tenta a próxima. */
   groq: [
     'https://certificados-groq-proxy.genesisgns.workers.dev/',

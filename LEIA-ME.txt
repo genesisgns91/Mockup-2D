@@ -56,8 +56,13 @@ Endereço: https://genesisgns91.github.io/Mockup-2D/admin/
   área da estampa (▭), zoom, desfazer/refazer. Vistas: máscara, prévia com cor, dúvidas da IA, só a máscara, original.
 - Novo cenário / Substituir imagem: gerar com IA (Groq escreve o prompt, FLUX gera as fotos, em rodízio pelos Workers)
   ou enviar uma foto (de qualquer IA). A foto vira quadrado 1254x1254 e a máscara é criada sozinha.
-- Salvar guarda o cenário como rascunho NESTE navegador. "Exportar alterações (ZIP)" gera o pacote com as imagens,
-  máscaras e o data/cenarios.js atualizado + LEIA-ALTERACOES.txt dizendo o que enviar/apagar no GitHub.
+- Salvar guarda o cenário como rascunho NESTE navegador (selo "● não publicado").
+- PUBLICAR NO SITE: envia tudo o que foi salvo direto para o repositório, num único commit (imagens, máscaras,
+  data/cenarios.js e exclusões). O GitHub Pages atualiza o site sozinho em 1 a 3 minutos.
+  Na 1ª vez pede um token do GitHub (passo a passo na própria tela): fine-grained, só o repositório Mockup-2D,
+  permissão "Contents: Read and write". Ele fica guardado só neste navegador; "Desconectar" apaga.
+  Repositório e branch: admin/js/config.js (github).
+- "Baixar ZIP" continua disponível como alternativa manual.
 - Login: enquanto admin/js/config.js tiver firebase:null, abre em modo local (o editor não altera o site sozinho).
   Para exigir login com Google, preencha firebase e admins nesse arquivo.
 - Workers de IA e lista de cenários prioritários: admin/js/config.js.

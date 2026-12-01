@@ -26,7 +26,8 @@
       <span class="who" id="who"></span>
       <a class="btn ghost" href="../index.html" target="_blank" rel="noopener">Abrir o site</a>
       <button class="btn ghost" id="btnNovo" type="button">＋ Novo cenário</button>
-      <button class="btn primary" id="btnExport" type="button">Exportar alterações (ZIP)</button>
+      <button class="btn ghost" id="btnExport" type="button" title="Baixa um ZIP com as alterações (para enviar manualmente)">Baixar ZIP</button>
+      <button class="btn primary" id="btnPub" type="button">Publicar no site <span class="cnt" id="pubCnt" hidden></span></button>
     </div>
   </header>
 
@@ -139,6 +140,26 @@
   </div>
 </div>
 
+<!-- conexão com o GitHub -->
+<div class="modal" id="ghModal" hidden>
+  <div class="dlg mid" role="dialog" aria-modal="true" aria-labelledby="ghTit">
+    <button class="x" id="ghFechar" type="button" aria-label="Fechar">×</button>
+    <h2 id="ghTit">Conectar ao GitHub (uma vez só)</h2>
+    <p class="hint">Para o botão <b>Publicar no site</b> gravar direto no repositório <b id="ghRepo"></b>, o GitHub pede uma chave de acesso (token). Ela fica guardada só neste navegador.</p>
+    <ol class="steps">
+      <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com › Settings › Developer settings › Fine-grained tokens › Generate new token</a>.</li>
+      <li><b>Token name:</b> “Admin Mockup 2D”. <b>Expiration:</b> o prazo que preferir (ex.: 1 ano).</li>
+      <li><b>Repository access:</b> “Only select repositories” → escolha <b>Mockup-2D</b> (só ele).</li>
+      <li><b>Permissions › Repository permissions › Contents:</b> “Read and write”. Nada mais.</li>
+      <li>Clique em <b>Generate token</b>, copie e cole abaixo.</li>
+    </ol>
+    <label class="field">Token <input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <label class="mini chk"><input id="ghLembrar" type="checkbox" checked> Lembrar neste navegador (desmarque em computador compartilhado)</label>
+    <div class="btns" style="margin-top:12px"><button class="btn ghost" id="ghSair" type="button">Desconectar</button><button class="btn primary" id="ghSalvar" type="button">Testar e conectar</button></div>
+    <p class="hint" id="ghStatus" style="margin-top:8px"></p>
+  </div>
+</div>
+
 <!-- login -->
 <div class="gate" id="gate" hidden>
   <div class="dlg small">
@@ -159,6 +180,7 @@
 <script src="js/automask.js"></script>
 <script src="js/ia.js"></script>
 <script src="js/store.js"></script>
+<script src="js/gh.js"></script>
 <script src="js/editor.js"></script>
 </body>
 </html>

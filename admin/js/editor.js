@@ -42,7 +42,7 @@
     const L = allScenes().filter(passa).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'g' ? -1 : 1) || (a.kind === 'g' ? a.id - b.id : 0));
     $('lista').innerHTML = L.map((s) => {
       const th = s.draft && s.draft.thumbBlob ? urlOf('t' + s.key, s.draft.thumbBlob) : s.thumb;
-      const st = s.deleted ? '<span class="st x">excluir</span>' : s.isNew ? '<span class="st nv">novo</span>' : s.draft ? '<span class="st ok">✓ revisado</span>' : '';
+      const st = s.draft && s.draft.pendente === false ? '<span class="st pub">✓ publicado</span>' : s.deleted ? '<span class="st x">excluir</span>' : s.isNew ? '<span class="st nv">novo</span>' : s.draft ? '<span class="st dr">● não publicado</span>' : '';
       return `<button type="button" class="it${E.key === s.key ? ' on' : ''}${s.deleted ? ' del' : ''}" data-k="${s.key}" title="${s.nome}"><img loading="lazy" src="${th}" alt="">${st}<span class="lb">${s.kind === 'g' ? '#' + s.id + ' · ' : ''}${s.nome.replace(/^(Camiseta (masculina|feminina)|Ecobag|Dupla) · /, '')}</span></button>`;
     }).join('') || '<p class="hint" style="grid-column:1/-1">Nada neste filtro.</p>';
   }
@@ -360,52 +360,94 @@
     if (!E.alpha.some((v) => v > 127)) { toast('A máscara está vazia. Crie a máscara antes de salvar.', true); return; }
     if (E.sc.kind === 'g' && !E.zona) { toast('Desenhe a área da estampa (ferramenta ▭) antes de salvar.', true); return; }
     busy(true, 'Salvando…');
-    const s = E.sc, rec = { ...(s.draft || {}), key: s.key, kind: s.kind, id: s.id, nome: s.nome, tipo: s.tipo, isNew: !!s.isNew, deleted: !!s.deleted, manPts: E.manPts, maskBlob: await maskBlob() };
+    const s = E.sc, rec = { ...(s.draft || {}), pendente: true, key: s.key, kind: s.kind, id: s.id, nome: s.nome, tipo: s.tipo, isNew: !!s.isNew, deleted: !!s.deleted, manPts: E.manPts, maskBlob: await maskBlob() };
     if (s.kind === 'g') Object.assign(rec, { zona: E.zona }, calibrar());
     if (E.imageBlob) Object.assign(rec, { imageBlob: E.imageBlob, thumbBlob: E.thumbBlob, imgVer: E.ver });
-    await Store.put(rec); drafts.set(s.key, rec); E.dirty = false; E.origem = 'rascunho';
-    E.sc = scene(s.key); busy(false); painel(); renderList(); toast('Cenário salvo ✓ (vai no próximo ZIP)');
+    await Store.put(rec); drafts.set(s.key, rec); E.dirty = false; E.origem = 'rascunho'; contarPendentes();
+    E.sc = scene(s.key); busy(false); painel(); renderList(); toast('Cenário salvo ✓ Clique em “Publicar no site” quando quiser enviar.');
   };
   $('btnDesc').onclick = async () => {
     const s = E.sc; if (!s) return;
     if (!confirm(s.isNew ? 'Apagar este cenário novo?' : 'Descartar as alterações e voltar à versão do site?')) return;
-    if (s.draft) { await Store.del(s.key); drafts.delete(s.key); }
+    if (s.draft) { await Store.del(s.key); drafts.delete(s.key); contarPendentes(); }
     if (s.isNew) { E.key = null; $('board').style.display = 'none'; $('empty').style.display = ''; renderList(); return; }
     await abrir(s.key);
   };
   $('btnDel').onclick = async () => {
     const s = E.sc; if (!s || s.kind !== 'g') return;
     if (s.isNew) { $('btnDesc').onclick(); return; }
-    const rec = { ...(s.draft || { key: s.key, kind: 'g', id: s.id, nome: s.nome, tipo: s.tipo }), deleted: !s.deleted };
+    const rec = { ...(s.draft || { key: s.key, kind: 'g', id: s.id, nome: s.nome, tipo: s.tipo }), deleted: !s.deleted, pendente: true };
     if (!rec.deleted && !rec.maskBlob && !rec.imageBlob) { await Store.del(s.key); drafts.delete(s.key); } else { await Store.put(rec); drafts.set(s.key, rec); }
-    E.sc = scene(s.key); painel(); renderList(); toast(rec.deleted ? 'Marcado para excluir (vale no próximo ZIP)' : 'Cenário restaurado');
+    E.sc = scene(s.key); painel(); renderList(); contarPendentes(); toast(rec.deleted ? 'Marcado para excluir (vale na próxima publicação)' : 'Cenário restaurado');
   };
 
-  /* ================= exportar ZIP ================= */
+  /* ================= pacote de alterações (usado pelo ZIP e pela publicação) ================= */
+  /* pendente = salvo e ainda não publicado. Os já publicados continuam valendo para montar a lista de cenários
+     (até o site refletir a mudança), mas os arquivos deles não são reenviados. */
+  const pendentes = () => [...drafts.values()].filter((d) => d.pendente !== false);
+  function montarPacote() {
+    const ds = [...drafts.values()], pend = pendentes(), files = [], leia = [], del = []; let mudouLista = false;
+    for (const d of pend) {
+      if (d.kind === 'c') { if (d.maskBlob) { files.push({ name: `assets/canecas/mascaras/${d.id}.webp`, data: d.maskBlob }); leia.push(`máscara da caneca "${d.nome}"`); } continue; }
+      const n = p2(d.id);
+      if (d.deleted) { if (!d.isNew) { del.push(`assets/cena-${n}.webp`, `assets/thumbs/cena-${n}.webp`, `assets/mascaras/cena-${n}.webp`); leia.push(`EXCLUÍDO cena ${n} · ${d.nome}`); mudouLista = true; } continue; }
+      if (d.maskBlob) files.push({ name: `assets/mascaras/cena-${n}.webp`, data: d.maskBlob });
+      if (d.imageBlob) { files.push({ name: `assets/cena-${n}.webp`, data: d.imageBlob }); if (d.thumbBlob) files.push({ name: `assets/thumbs/cena-${n}.webp`, data: d.thumbBlob }); }
+      leia.push(`${d.isNew ? 'NOVO' : 'cena'} ${n} · ${d.nome}`); mudouLista = true;
+    }
+    if (mudouLista) {
+      const lista = CENARIOS.map((c) => { const d = drafts.get('g:' + c.id); if (!d) return c; if (d.deleted) return null; return { ...c, nome: d.nome, tipo: d.tipo, zona: d.zona || c.zona, ref: d.ref ?? c.ref, dobra: d.dobra ?? c.dobra, escuro: d.escuro ?? c.escuro }; }).filter(Boolean);
+      for (const d of ds.filter((d) => d.isNew && !d.deleted && !CENARIOS.some((c) => c.id === d.id)).sort((a, b) => a.id - b.id)) lista.push({ id: d.id, tipo: d.tipo, nome: d.nome, zona: d.zona, ref: d.ref, dobra: d.dobra, escuro: d.escuro });
+      files.push({ name: 'data/cenarios.js', data: 'const CENARIOS=' + JSON.stringify(lista) + ';' });
+    }
+    return { files, del, leia, pend };
+  }
+  function contarPendentes() { const n = pendentes().length; $('pubCnt').hidden = !n; $('pubCnt').textContent = n; }
+
   $('btnExport').onclick = async () => {
-    const ds = [...drafts.values()]; if (!ds.length) { toast('Nada alterado ainda.'); return; }
+    const { files, del, leia } = montarPacote(); if (!files.length && !del.length) { toast('Nada pendente para exportar.'); return; }
     busy(true, 'Montando o pacote…');
     try {
-      const files = [], leia = [], del = []; let mudouLista = false;
-      for (const d of ds) {
-        if (d.kind === 'c') { if (d.maskBlob) { files.push({ name: `assets/canecas/mascaras/${d.id}.webp`, data: d.maskBlob }); leia.push(`máscara da caneca "${d.nome}"`); } continue; }
-        const n = p2(d.id);
-        if (d.deleted) { del.push(`assets/cena-${n}.webp`, `assets/thumbs/cena-${n}.webp`, `assets/mascaras/cena-${n}.webp`); mudouLista = true; continue; }
-        if (d.maskBlob) files.push({ name: `assets/mascaras/cena-${n}.webp`, data: d.maskBlob });
-        if (d.imageBlob) { files.push({ name: `assets/cena-${n}.webp`, data: d.imageBlob }); if (d.thumbBlob) files.push({ name: `assets/thumbs/cena-${n}.webp`, data: d.thumbBlob }); }
-        leia.push(`${d.isNew ? 'NOVO' : 'cena'} ${n} · ${d.nome}`); mudouLista = true;
-      }
-      if (mudouLista) {
-        const lista = CENARIOS.map((c) => { const d = drafts.get('g:' + c.id); if (!d) return c; if (d.deleted) return null; return { ...c, nome: d.nome, tipo: d.tipo, zona: d.zona || c.zona, ref: d.ref ?? c.ref, dobra: d.dobra ?? c.dobra, escuro: d.escuro ?? c.escuro }; }).filter(Boolean);
-        for (const d of ds.filter((d) => d.isNew && !d.deleted).sort((a, b) => a.id - b.id)) lista.push({ id: d.id, tipo: d.tipo, nome: d.nome, zona: d.zona, ref: d.ref, dobra: d.dobra, escuro: d.escuro });
-        files.push({ name: 'data/cenarios.js', data: 'const CENARIOS=' + JSON.stringify(lista) + ';' });
-      }
-      const txt = `ALTERAÇÕES DE CENÁRIOS — ${new Date().toLocaleString('pt-BR')}\n\nCOMO PUBLICAR\n1) Descompacte este ZIP.\n2) No GitHub (repositório Mockup-2D), envie as pastas mantendo a mesma estrutura (assets/, data/): os arquivos com o mesmo nome são substituídos.\n${del.length ? '3) APAGUE do repositório estes arquivos (cenários excluídos):\n   ' + del.join('\n   ') + '\n' : ''}\nO QUE MUDOU\n - ${leia.join('\n - ')}\n`;
-      files.push({ name: 'LEIA-ALTERACOES.txt', data: txt });
-      const z = await Zip.build(files), a = document.createElement('a'); a.href = URL.createObjectURL(z); a.download = `cenarios-alterados-${new Date().toISOString().slice(0, 10)}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      toast(`Pacote pronto: ${files.length} arquivo(s) ✓`);
+      const txt = `ALTERAÇÕES DE CENÁRIOS — ${new Date().toLocaleString('pt-BR')}\n\nCOMO PUBLICAR MANUALMENTE (o botão "Publicar no site" faz tudo isto sozinho)\n1) Descompacte este ZIP.\n2) No GitHub (repositório Mockup-2D), envie as pastas mantendo a mesma estrutura (assets/, data/): os arquivos com o mesmo nome são substituídos.\n${del.length ? '3) APAGUE do repositório estes arquivos (cenários excluídos):\n   ' + del.join('\n   ') + '\n' : ''}\nO QUE MUDOU\n - ${leia.join('\n - ')}\n`;
+      const z = await Zip.build(files.concat([{ name: 'LEIA-ALTERACOES.txt', data: txt }])), a = document.createElement('a'); a.href = URL.createObjectURL(z); a.download = `cenarios-alterados-${new Date().toISOString().slice(0, 10)}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(`ZIP pronto: ${files.length} arquivo(s) ✓`);
     } catch (e) { toast('Falha ao exportar: ' + e.message, true); }
     busy(false);
+  };
+
+  /* ================= publicar direto no GitHub ================= */
+  function abrirGH(msg) { $('ghRepo').textContent = `${C.github.owner}/${C.github.repo}`; $('ghToken').value = ''; $('ghStatus').textContent = msg || (GH.token() ? 'Conectado. Cole um token novo só se quiser trocar.' : ''); $('ghSair').hidden = !GH.token(); $('ghModal').hidden = false; setTimeout(() => $('ghToken').focus(), 50); }
+  $('ghFechar').onclick = () => { $('ghModal').hidden = true; };
+  $('ghModal').onclick = (e) => { if (e.target === $('ghModal')) $('ghModal').hidden = true; };
+  $('ghSair').onclick = () => { GH.setToken(''); $('ghModal').hidden = true; toast('Desconectado do GitHub neste navegador.'); };
+  $('ghSalvar').onclick = async () => {
+    const t = $('ghToken').value.trim(); if (!t) { $('ghStatus').textContent = 'Cole o token.'; return; }
+    $('ghSalvar').disabled = true; $('ghStatus').textContent = 'Testando…';
+    try { const nome = await GH.testar(t); GH.setToken(t, $('ghLembrar').checked); $('ghModal').hidden = true; toast(`Conectado a ${nome} ✓`); if (publicarDepois) { publicarDepois = false; $('btnPub').onclick(); } }
+    catch (e) { $('ghStatus').textContent = '❌ ' + e.message; }
+    $('ghSalvar').disabled = false;
+  };
+  let publicarDepois = false;
+  $('btnPub').onclick = async () => {
+    if (E.dirty && !confirm('O cenário aberto tem alterações NÃO salvas, que não serão publicadas. Publicar o que já foi salvo?')) return;
+    const { files, del, leia, pend } = montarPacote();
+    if (!files.length && !del.length) { toast('Nada pendente para publicar. Salve um cenário primeiro.'); return; }
+    if (!GH.token()) { publicarDepois = true; abrirGH(); return; }
+    if (!confirm(`Publicar no site agora?\n\n• ${leia.join('\n• ')}\n\n${files.length} arquivo(s) enviados${del.length ? ', ' + del.length + ' apagado(s)' : ''}. O site atualiza em 1 a 3 minutos.`)) return;
+    busy(true, 'Publicando…', 0);
+    try {
+      const msg = `Cenários atualizados pelo admin: ${leia.slice(0, 6).join('; ')}${leia.length > 6 ? ` (+${leia.length - 6})` : ''}`;
+      const c = await GH.publicar(files, del, msg, (m, p) => busy(true, m, p));
+      const agora = Date.now();
+      for (const d of pend) { const rec = { ...d, pendente: false, publicadoEm: agora, commit: c.sha }; await Store.put(rec); drafts.set(d.key, rec); }
+      if (E.key && drafts.has(E.key)) E.sc = scene(E.key);
+      renderList(); contarPendentes(); busy(false);
+      toast('Publicado ✓ O site atualiza em 1 a 3 minutos (use Ctrl+F5 para ver).');
+    } catch (e) {
+      busy(false);
+      if (e.status === 401 || e.status === 403 || e.status === 404) { publicarDepois = true; abrirGH('❌ ' + e.message + ' Gere um token novo seguindo os passos.'); }
+      else toast('Falha ao publicar: ' + e.message + ' Nada foi alterado no site; tente de novo.', true);
+    }
   };
 
   /* ================= novo cenário / substituir imagem ================= */
@@ -458,7 +500,7 @@
       const imageBlob = await canvasBlob(c, 'image/webp', .92), t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(c, 0, 0, 360, 360);
       const thumbBlob = await canvasBlob(t, 'image/webp', .85), ver = 'v' + Date.now();
       if (modo === 'novo') {
-        const id = nextId(), key = 'n:' + id, rec = { key, kind: 'g', id, isNew: true, tipo, nome: `${IA.PRODUTOS[tipo].nome} · Cenário ${p2(id)}`, imageBlob, thumbBlob, imgVer: ver, manPts: [] };
+        const id = nextId(), key = 'n:' + id, rec = { key, kind: 'g', id, isNew: true, pendente: true, tipo, nome: `${IA.PRODUTOS[tipo].nome} · Cenário ${p2(id)}`, imageBlob, thumbBlob, imgVer: ver, manPts: [] };
         await Store.put(rec); drafts.set(key, rec); renderList(); await abrir(key);
       } else {
         const key = E.key; await abrir(key);
@@ -490,7 +532,14 @@
   async function iniciar(quem) {
     $('gate').hidden = true; $('app').hidden = false;
     $('who').textContent = quem || 'Modo local (login desativado)'; $('who').classList.toggle('local', !quem);
-    try { for (const d of await Store.all()) drafts.set(d.key, d); } catch (e) { toast('Rascunhos indisponíveis neste navegador', true); }
+    try {
+      for (const d of await Store.all()) {
+        // publicado há mais de 30 min: o site (e esta página) já mostram a versão nova; o rascunho sai
+        if (d.pendente === false && Date.now() - (d.publicadoEm || 0) > 30 * 60e3 && (d.kind !== 'g' || !d.isNew || CENARIOS.some((c) => c.id === d.id))) { await Store.del(d.key); continue; }
+        drafts.set(d.key, d);
+      }
+    } catch (e) { toast('Rascunhos indisponíveis neste navegador', true); }
+    contarPendentes();
     $('board').style.display = 'none'; setTool('pos'); renderList();
     if (!window.crossOriginIsolated) console.info('IA em 1 núcleo (sem isolamento de origem).');
   }

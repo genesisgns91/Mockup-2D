@@ -131,3 +131,9 @@ button{cursor:pointer}
 
 @media (max-width:1100px){.main{grid-template-columns:200px 1fr 290px}.grid{grid-auto-rows:84px}.tools button span{display:none}}
 @media (max-width:820px){body{overflow:auto}.app{height:auto}.main{display:flex;flex-direction:column}.list{max-height:240px}.stage{height:70vh;flex:none}.panel{border-left:0}}
+
+.dlg.mid{width:min(560px,100%)}
+.steps{margin:0 0 12px;padding-left:20px;font-size:13px;display:grid;gap:5px}
+.steps a{color:var(--purple)}
+.cnt{background:#fff;color:var(--pink);border-radius:999px;font-size:11px;padding:0 6px;min-width:18px}
+.it .st.pub{color:#fff;background:var(--ok)}
