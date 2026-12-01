@@ -2,195 +2,197 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
-<title>Mockups de Camisetas, Ecobags e Canecas | Almatiê Art</title>
-<link rel="stylesheet" href="css/style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Administração de cenários | Almatiê Mockups</title>
+<link rel="stylesheet" href="css/admin.css">
+<script>
+/* isolamento de origem (IA mais rápida): registra o service worker da pasta admin e recarrega uma única vez */
+(function(){
+  if(window.crossOriginIsolated||!('serviceWorker' in navigator)||!window.isSecureContext)return;
+  navigator.serviceWorker.register('coi-sw.js').then(function(r){
+    if(navigator.serviceWorker.controller||sessionStorage.getItem('coi-reload'))return;
+    sessionStorage.setItem('coi-reload','1');
+    (r.active?Promise.resolve():new Promise(function(ok){navigator.serviceWorker.addEventListener('controllerchange',ok,{once:true});setTimeout(ok,3000);})).then(function(){location.reload();});
+  }).catch(function(){});
+})();
+</script>
 </head>
-<body data-mode="g">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
-<symbol id="i-pal" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.2-.3-.4-.4-.8-.4-1.2 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8.4-9-8.4Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15.5" cy="7.5" r="1"/></symbol>
-<symbol id="i-dir" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
-</defs></svg>
-<div class="shell">
-<header class="topbar">
-  <div class="brand"><div class="brand-mark">A</div><div><div class="brand-name">Almatiê Art</div><div class="brand-sub">Mockups de camisetas, ecobags e canecas</div></div></div>
-  <div class="top-actions">
-    <button class="btn ghost" id="undo" data-only="g" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button>
-    <button class="btn ghost" id="redo" data-only="g" type="button" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer" disabled>↷</button>
-    <button class="btn ghost" id="projBtn" type="button" title="Projetos salvos e minhas estampas"><svg viewBox="0 0 24 24"><use href="#i-dir"/></svg><span class="txt">Projetos</span></button>
-    <button class="btn ghost" id="uploadTop" type="button" title="Enviar arte" aria-label="Enviar arte"><svg viewBox="0 0 24 24"><use href="#i-up"/></svg><span class="txt">Enviar arte</span></button>
-    <button class="btn ghost" id="customizeBtn" type="button" aria-haspopup="dialog" aria-controls="panel"><svg viewBox="0 0 24 24"><use href="#i-pal"/></svg><span class="txt">Personalizar</span></button>
-    <div class="split" id="exportWrap">
-      <button class="btn primary" id="downloadBtn" type="button" aria-label="Baixar mockup">
-        <svg class="dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
-        <svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-        <span class="txt">Baixar <em id="fmtLabel">PNG</em></span>
-      </button>
-      <button class="btn primary caret" id="exportCaret" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Mais opções de exportação"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="menu" id="exportMenu" role="menu" hidden>
-        <button type="button" role="menuitem" data-act="png"><b>PNG</b><small id="pngS">máxima qualidade</small></button>
-        <button type="button" role="menuitem" data-act="jpg"><b>JPG</b><small>arquivo leve para enviar e postar</small></button>
-        <button type="button" role="menuitem" data-act="copy"><b>Copiar imagem</b><small>cole direto no WhatsApp, Canva ou e-mail</small></button>
-        <hr>
-        <button type="button" role="menuitem" data-act="zip-theme"><b id="zipThemeT">Baixar o tema (ZIP)</b><small id="zipThemeS"></small></button>
-        <button type="button" role="menuitem" data-act="zip-favs"><b>Baixar favoritos (ZIP)</b><small id="zipFavS"></small></button>
-        <button type="button" role="menuitem" data-act="zip-all"><b>Baixar todos (ZIP)</b><small id="zipAllS"></small></button>
-      </div>
+<body>
+<div class="app" id="app" hidden>
+  <header class="top">
+    <div class="brand"><div class="mark">A</div><div><div class="name">Almatiê Art</div><div class="sub">Administração de cenários · Mockup 2D</div></div></div>
+    <div class="top-r">
+      <span class="who" id="who"></span>
+      <a class="btn ghost" href="../index.html" target="_blank" rel="noopener">Abrir o site</a>
+      <button class="btn ghost" id="btnNovo" type="button">＋ Novo cenário</button>
+      <button class="btn ghost" id="btnExport" type="button" title="Baixa um ZIP com as alterações (para enviar manualmente)">Baixar ZIP</button>
+      <button class="btn primary" id="btnPub" type="button">Publicar no site <span class="cnt" id="pubCnt" hidden></span></button>
     </div>
-  </div>
-</header>
-<div class="app">
-  <aside class="panel" id="panel" role="dialog" aria-label="Personalizar mockup">
-    <div class="sheet-head"><h2>Personalize seu mockup</h2><button class="iconbtn" id="closePanel" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-    <h2>Personalize seu mockup</h2>
-    <div class="field">
-      <span class="lbl">Sua arte</span>
-      <label class="drop" for="artInput"><span class="di"><svg viewBox="0 0 24 24"><use href="#i-up"/></svg></span><span><b>Enviar nova arte</b><small>PNG, JPG, WebP, GIF ou SVG · ou arraste para a imagem</small></span><input id="artInput" type="file" accept="image/*"></label>
-      <div class="artchip" id="artChip"><img id="artThumb" alt=""><span id="artName">Arte de exemplo</span><button type="button" id="artClear" aria-label="Voltar para a arte de exemplo" title="Voltar para a arte de exemplo">✕</button></div>
-      <div class="hint" data-only="m">Ideal: PNG com transparência na proporção 210 × 95 mm (aprox. 2,21:1).</div>
-      <div class="hint" data-only="g">Prefira PNG com fundo transparente. A mesma arte vale para todos os produtos.</div>
-    </div>
-    <div class="field" id="colorBox">
-      <span class="lbl" id="colorLbl">Cor da camiseta</span>
-      <div class="csw" id="colorSw"></div>
-      <label class="check cpick"><input type="color" id="colorPick" value="#d8328b"> Outra cor…</label>
-      <div id="mugColorOpts" hidden>
-        <select id="mugPart" aria-label="Onde aplicar a cor"><option value="all">Pintar a caneca inteira</option><option value="extras">Só alça e interior (corpo branco)</option></select>
-        <select id="mugInk" aria-label="Tipo de estampa" style="margin-top:8px"><option value="auto">Estampa automática (opaca em cores escuras)</option><option value="sub">Sublimação (mistura com a cor)</option><option value="opq">Estampa opaca (cores fiéis)</option></select>
-      </div>
-      <div class="hint" id="colorHint"></div>
-    </div>
-    <div id="panelG" data-only="g">
-      <details open><summary>Posição e tamanho</summary>
-        <div class="slider"><div class="row"><span>Tamanho (% da área de impressão)</span><output id="osize"></output></div><input id="size" type="range" min="10" max="100" step="1"></div><div class="slider"><div class="row"><span>Rotação</span><output id="orot"></output></div><input id="rot" type="range" min="-180" max="180" step="1"></div>
-        <label class="check"><input type="checkbox" id="lock"> Manter proporção (Shift inverte ao arrastar)</label>
-        <div class="btnrow"><button class="btn ghost sm" id="cH" type="button">Centralizar ↔</button><button class="btn ghost sm" id="cV" type="button">Centralizar ↕</button><button class="btn ghost sm" id="reset" type="button">Restaurar</button></div>
-        <div class="dims" id="dims"></div>
-        <div class="hint" style="margin-bottom:10px">Alças dos cantos e laterais redimensionam; a bolinha acima gira (encaixa a cada 15°). Setas movem 1 px (Shift = 10 px). Alt desativa as guias. A estampa fica sempre dentro da área de impressão tracejada.</div>
-      </details>
-      <details open><summary>Integração com o tecido</summary>
-        <div class="field"><select id="modo"><option value="mult">Tinta — absorve a cor do tecido (multiply)</option><option value="op">Opaca — cor fiel + luz do tecido</option></select></div>
-        <div class="slider"><div class="row"><span>Intensidade da estampa</span><output id="oalpha"></output></div><input id="alpha" type="range" min="20" max="100" step="1"></div><div class="slider"><div class="row"><span>Dobras e relevo (deformação + textura)</span><output id="odobra"></output></div><input id="dobra" type="range" min="0" max="100" step="1"></div><div class="slider"><div class="row"><span>Luz e sombras do cenário</span><output id="oluz"></output></div><input id="luz" type="range" min="0" max="100" step="1"></div>
-        <div class="hint" style="margin-bottom:10px">Cada cenário abre com a calibração própria de brilho e dobras, detectada da foto.</div>
-      </details>
-      <details><summary>Exportação (camisetas e ecobags)</summary>
-        <div class="field"><select id="expSize"><option value="1">1254 px (padrão)</option><option value="2" selected>2508 px (2×)</option><option value="3">3762 px (3×)</option><option value="4">5016 px (4×)</option></select></div>
-        <label class="check"><input type="checkbox" id="expArt"> Somente a estampa com luz e dobras, fundo transparente (PNG)</label>
-        <div class="hint" style="margin-bottom:10px">A estampa é redesenhada a partir do arquivo original em cada tamanho. A foto do cenário tem 1254 px nativos.</div>
-      </details>
-    </div>
-    <div id="panelM" data-only="m">
-    <div class="mirrorbox" id="mirrorBox" hidden>
-      <button class="switch" id="mirrorBtn" type="button" role="switch" aria-checked="false"><span class="sw"></span><span class="swt">Espelhar cena<small>Inverte a cena e mostra o outro lado da caneca</small></span></button>
-    </div>
-    <div class="cutbox" id="cutBox" hidden>
-      <div class="cut-head"><b>🎨 Cena sem fundo</b><span>Escolha o fundo e o lado da caneca</span></div>
-      <div class="seg" id="bgTabs" role="tablist" aria-label="Tipo de fundo"><button type="button" role="tab" data-t="color">Cor</button><button type="button" role="tab" data-t="effect">Efeitos</button><button type="button" role="tab" data-t="image">Imagem</button></div>
-      <div class="bgpane" data-p="color"><div class="swatches" id="swatches"></div>
-        <label class="colorpick"><input type="color" id="customColor" value="#f9dce6"><span>Escolher outra cor</span><i id="customHex">#F9DCE6</i></label></div>
-      <div class="bgpane" data-p="effect" hidden><div class="effects" id="effects"></div></div>
-      <div class="bgpane" data-p="image" hidden>
-        <label class="drop slim" for="bgInput"><span class="di"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 8"/></svg></span><span><b>Enviar imagem de fundo</b><small>PNG, JPG ou WebP</small></span><input id="bgInput" type="file" accept="image/png,image/jpeg,image/webp"></label>
-        <div class="artchip" id="bgChip"><img id="bgThumb" alt=""><span id="bgName">imagem</span><button type="button" id="bgClear" aria-label="Remover imagem de fundo">✕</button></div>
-        <div class="slider"><div class="row"><span>Desfoque do fundo</span><output id="o_bgblur"></output></div><input type="range" id="bgblur" min="0" max="30" step="1" value="0"></div>
-      </div>
-      <div class="slider"><div class="row"><span>Sombra sob a caneca</span><output id="o_shadow"></output></div><input type="range" id="shadow" min="0" max="100" step="1" value="40"></div>
-    </div>
-    <div class="field">
-      <label for="fitMode">Ajuste da arte na área de impressão</label>
-      <select id="fitMode">
-        <option value="cover">Preencher a área (corta)</option>
-        <option value="contain">Mostrar a arte inteira</option>
-      </select>
-      <div class="hint">A arte é dividida ao meio: metade esquerda na caneca da esquerda e metade direita na caneca da direita. Do lado oposto à alça a estampa vai até a borda; junto à alça fica uma faixa branca, como na impressão real.</div>
-    </div>
-    <details>
-      <summary>Ajustes de realismo</summary>
-      <div class="slider"><div class="row"><span>Faixa branca junto à alça</span><output id="o_gap"></output></div><input type="range" id="gap" min="0" max="60" step="1" value="32"></div>
-      <div class="slider"><div class="row"><span>Margem superior/inferior</span><output id="o_margin"></output></div><input type="range" id="margin" min="0" max="8" step="0.1" value="0.8"></div>
-      <div class="slider"><div class="row"><span>Intensidade da tinta</span><output id="o_ink"></output></div><input type="range" id="ink" min="60" max="140" step="1" value="100"></div>
-      <div class="slider"><div class="row"><span>Volume e sombra</span><output id="o_vol"></output></div><input type="range" id="vol" min="50" max="200" step="1" value="130"></div>
-      <div class="slider"><div class="row"><span>Brilho do esmalte</span><output id="o_gloss"></output></div><input type="range" id="gloss" min="0" max="100" step="1" value="55"></div>
-      <div class="slider"><div class="row"><span>Textura da cerâmica</span><output id="o_grain"></output></div><input type="range" id="grain" min="0" max="100" step="1" value="30"></div>
-      <button class="link" id="resetAdj" type="button">Restaurar ajustes padrão</button>
-    </details>
-    <button class="btn ghost" id="resetBtn" type="button">Restaurar arte de exemplo</button>
-    <div class="panel-note">A arte é projetada sobre as canecas de cada cenário, acompanhando a curvatura e recebendo a luz, as sombras e os reflexos da fotografia. Partes transparentes mantêm o branco da cerâmica. É uma simulação visual para apresentação da estampa.</div>
-  </div>
-  </aside>
-  <section class="stage" aria-label="Pré-visualização">
-    <div class="stage-main">
-      <div class="canvas-wrap loading" id="wrap">
-        <canvas id="mockup" width="1800" height="1800" aria-label="Pré-visualização do mockup"></canvas>
-        <canvas id="preview" width="1254" height="1254"></canvas>
-        <canvas id="interaction" width="1254" height="1254" aria-label="Área interativa: mover, girar e redimensionar a estampa"></canvas>
-        <div class="hud hud-top">
-          <div class="pill glass" id="scenePill"><span class="ic" id="pillIc">✨</span><b id="pillName">Carregando…</b></div>
-          <div class="hud-actions">
-            <button class="iconbtn glass cut-only" id="bgHud" type="button" hidden title="Fundo da cena" aria-label="Personalizar fundo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.2-.3-.4-.4-.8-.4-1.2 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8.4-9-8.4Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15.5" cy="7.5" r="1"/></svg></button>
-            <button class="iconbtn glass cut-only" id="mirrorHud" type="button" hidden title="Espelhar cena (M)" aria-label="Espelhar cena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 7 3 12l5 5V7ZM16 7l5 5-5 5V7Z"/></svg></button>
-            <button class="iconbtn glass" id="randomBtn" type="button" title="Surpreenda-me (R)" aria-label="Cenário aleatório"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
-            <button class="iconbtn glass fav" id="favBtn" type="button" title="Favoritar (F)" aria-label="Favoritar cenário" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8Z"/></svg></button>
-          </div>
-        </div>
-        <button class="hud nav prev iconbtn glass" id="prevBtn" type="button" aria-label="Cenário anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
-        <button class="hud nav next iconbtn glass" id="nextBtn" type="button" aria-label="Próximo cenário"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
-        <div class="hud counter glass" id="counter" aria-live="polite">1 / 1</div>
-      </div>
-    </div>
-    <div class="stage-foot"><span class="kb g"><span><kbd>Esc</kbd> depois <kbd>←</kbd> <kbd>→</kbd> trocar cenário</span><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> mover a estampa</span></span><span class="kb m"><span><kbd>←</kbd> <kbd>→</kbd> trocar cenário</span><span><kbd>M</kbd> espelhar</span></span><span><kbd>PgUp</kbd> <kbd>PgDn</kbd> trocar cenário</span><span><kbd>/</kbd> buscar</span><span><kbd>F</kbd> favoritar</span><span><kbd>R</kbd> surpreenda-me</span></div>
-  </section>
-  <section class="library" aria-label="Cenários">
-    <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Ajustar largura da galeria" tabindex="0" title="Arraste para ajustar a largura (duplo clique restaura)"></div>
-    <div class="lib-top">
-      <div class="lib-title"><h2>Cenários</h2><span id="sceneCount"></span></div>
-      <div class="lib-row">
-        <div class="search" id="searchBox">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="searchInput" type="search" placeholder="Buscar… (camiseta, ecobag, Natal, zen)" autocomplete="off" aria-label="Buscar cenário">
-          <button type="button" id="searchClear" aria-label="Limpar busca">✕</button>
-        </div>
-        <button class="iconbtn expand" id="expandBtn" type="button" title="Ver todos os cenários (G)" aria-label="Ver todos os cenários"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      </div>
-      </div>
-    <div class="lib-body">
-      <div class="chips" id="chips" role="group" aria-label="Produtos"></div>
-      <div class="chips sub" id="themes" role="group" aria-label="Temas das canecas"></div>
-      <div class="grid" id="sceneGallery" aria-label="Galeria de cenários"></div>
-    </div>
-  </section>
-</div>
-</div>
-<div class="gm" id="galleryModal" role="dialog" aria-modal="true" aria-label="Todos os cenários" aria-hidden="true">
-  <div class="gm-head">
-    <h2>Todos os cenários</h2>
-    <div class="search" id="gmSearchBox">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="gmSearch" type="search" placeholder="Buscar tema…" autocomplete="off" aria-label="Buscar cenário">
-      <button type="button" id="gmSearchClear" aria-label="Limpar busca">✕</button>
-    </div>
-    <span class="gm-count" id="gmCount"></span>
-    <button class="btn ghost" id="gmClose" type="button">Fechar <kbd>Esc</kbd></button>
-  </div>
-  <div class="gm-body">
-    <nav class="gm-index" id="gmIndex" aria-label="Temas"></nav>
-    <div class="gm-scroll" id="gmScroll"></div>
-  </div>
-</div>
-<div class="batch" id="batch" hidden role="alertdialog" aria-live="polite"><div class="batch-card"><div class="batch-ic">📦</div><b id="batchTitle">Gerando mockups…</b><div class="bar"><i id="batchBar"></i></div><span id="batchInfo">0 de 0</span><button class="btn ghost" id="batchCancel" type="button">Cancelar</button></div></div>
-<div class="backdrop" id="backdrop"></div>
-<div class="toasts" id="toasts" aria-live="polite"></div>
-<div id="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)" aria-live="polite"></div>
+  </header>
 
-<dialog id="dlg"><div class="dh"><b>Projetos e estampas</b><button class="btn ghost sm" id="dx" type="button">Fechar</button></div><div id="dtabs"><button data-t="p" type="button">Projetos salvos</button><button data-t="e" type="button">Minhas estampas</button></div><div id="dbody"></div></dialog>
-<script src="data/cenarios.js"></script>
-<script src="data/canecas.js"></script>
-<script src="js/util.js"></script>
-<script src="js/cor.js"></script>
-<script src="js/mugs.js"></script>
-<script src="js/garments.js"></script>
-<script src="js/app.js"></script>
+  <div class="main">
+    <!-- lista de cenários -->
+    <aside class="list">
+      <input class="search" id="busca" type="search" placeholder="Buscar cenário…" aria-label="Buscar cenário">
+      <div class="chips" id="filtros"></div>
+      <div class="grid" id="lista"></div>
+    </aside>
+
+    <!-- palco -->
+    <section class="stage-wrap">
+      <div class="views" id="views" role="tablist">
+        <button data-v="over" class="on" type="button">Máscara sobre a foto</button>
+        <button data-v="cor" type="button">Prévia com cor</button>
+        <button data-v="duv" type="button">Dúvidas da IA</button>
+        <button data-v="mask" type="button">Só a máscara</button>
+        <button data-v="orig" type="button">Original</button>
+      </div>
+      <div class="stage" id="stage">
+        <div class="board" id="board"><canvas id="cv"></canvas><canvas id="ov"></canvas></div>
+        <div class="empty" id="empty">Escolha um cenário à esquerda ou crie um novo.</div>
+        <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyMsg">Processando…</div><div class="bar"><i id="busyBar"></i></div></div>
+      </div>
+      <div class="toolbar" id="toolbar">
+        <div class="tools" role="radiogroup" aria-label="Ferramenta">
+          <button data-t="mao" type="button" title="Mover a imagem (ou segure Espaço)">✋<span>Mover</span></button>
+          <button data-t="pos" type="button" title="Clique no que É produto">＋<span>Ponto produto</span></button>
+          <button data-t="neg" type="button" title="Clique no que NÃO é produto">－<span>Ponto fora</span></button>
+          <button data-t="add" type="button" title="Pintar para incluir">🖌<span>Pincel incluir</span></button>
+          <button data-t="del" type="button" title="Pintar para tirar">⌫<span>Pincel tirar</span></button>
+          <button data-t="zona" type="button" title="Desenhar a área de impressão da estampa">▭<span>Área da estampa</span></button>
+        </div>
+        <label class="mini">Pincel <input id="brush" type="range" min="4" max="120" value="28"><b id="brushV">28</b></label>
+        <label class="mini chk"><input id="brushSmart" type="checkbox" checked> Respeitar bordas</label>
+        <div class="zoom"><button id="zOut" type="button" aria-label="Diminuir zoom">−</button><b id="zVal">100%</b><button id="zIn" type="button" aria-label="Aumentar zoom">+</button><button id="zFit" type="button">Ajustar</button></div>
+        <div class="hist"><button id="undo" type="button" title="Desfazer (Ctrl+Z)" disabled>↶</button><button id="redo" type="button" title="Refazer (Ctrl+Shift+Z)" disabled>↷</button></div>
+      </div>
+    </section>
+
+    <!-- painel -->
+    <aside class="panel" id="panel">
+      <div class="sc-head"><div class="sc-name" id="scName">—</div><div class="sc-meta" id="scMeta"></div></div>
+
+      <section class="card">
+        <h3>Máscara inteligente</h3>
+        <p class="hint">A IA reconhece o produto, confere a cor do tecido, corrige o que faltou ou sobrou e completa até a borda real.</p>
+        <button class="btn primary wide" id="btnAuto" type="button" disabled>✨ Reconhecer produto e criar máscara</button>
+        <div class="report" id="report" hidden></div>
+        <div class="sugs" id="sugs"></div>
+        <label class="row">Alcance até a borda <input id="alcance" type="range" min="0" max="8" value="3"><b id="alcanceV">3 px</b></label>
+        <label class="row">Suavidade da borda <input id="suav" type="range" min="1" max="6" value="3"><b id="suavV">3</b></label>
+      </section>
+
+      <section class="card">
+        <h3>Ajuste manual <small>(apoio)</small></h3>
+        <p class="hint">Pontos: clique no produto (＋) ou fora dele (－); a IA refaz a máscara na hora. Botão direito apaga um ponto. Pincéis: retoques finos.</p>
+        <div class="btns"><button class="btn ghost" id="clrPts" type="button">Limpar pontos</button><button class="btn ghost" id="clrBrush" type="button">Limpar pincéis</button></div>
+      </section>
+
+      <section class="card">
+        <h3>Prévia de cor</h3>
+        <div class="sw" id="swatches"></div>
+        <label class="row">Outra cor <input id="corLivre" type="color" value="#1c8a4b"></label>
+      </section>
+
+      <section class="card" id="cardFundo" hidden>
+        <h3>Fundo do cenário</h3>
+        <p class="hint">A imagem é um recorte: a máscara nunca passa da borda dele. O fundo abaixo entra só na foto final.</p>
+        <label class="row">Cor lisa <input id="bgCor" type="color" value="#d9d2cb"></label>
+        <div class="btns" style="margin-top:8px"><label class="btn ghost" style="cursor:pointer">Enviar imagem de fundo<input id="bgFile" type="file" accept="image/*" hidden></label><button class="btn ghost" id="bgTirar" type="button">Tirar imagem</button></div>
+        <label class="field" style="margin-top:8px">Gerar fundo com IA <input id="bgIdeia" type="text" placeholder="Ex.: parede de tijolos claros com plantas, luz da manhã"></label>
+        <button class="btn ghost wide" id="bgGerar" type="button">Gerar fundo</button>
+        <p class="hint" id="bgStatus"></p>
+        <label class="row">Desfoque do fundo <input id="bgDesf" type="range" min="0" max="14" value="0"><b id="bgDesfV">0 px</b></label>
+        <label class="row">Sombra <input id="bgSombra" type="range" min="0" max="100" value="50"><b id="bgSombraV">50%</b></label>
+      </section>
+
+      <section class="card" id="cardDados">
+        <h3>Dados do cenário</h3>
+        <label class="field">Nome <input id="fNome" type="text"></label>
+        <label class="field">Tipo <select id="fTipo"><option value="masculina">Camiseta masculina</option><option value="feminina">Camiseta feminina</option><option value="ecobag">Ecobag</option><option value="dupla">Dupla</option></select></label>
+        <p class="hint" id="zonaInfo"></p>
+        <div class="btns">
+          <button class="btn ghost" id="btnTroca" type="button">Substituir imagem</button>
+          <button class="btn danger" id="btnDel" type="button">Excluir cenário</button>
+        </div>
+      </section>
+
+      <div class="save">
+        <button class="btn ghost" id="btnDesc" type="button" disabled>Descartar alterações</button>
+        <button class="btn primary" id="btnSalvar" type="button" disabled>Salvar cenário</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- novo cenário / substituir imagem -->
+<div class="modal" id="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mTit">
+    <button class="x" id="mFechar" type="button" aria-label="Fechar">×</button>
+    <h2 id="mTit">Novo cenário</h2>
+    <div class="tabs"><button data-m="ia" class="on" type="button">Gerar com IA</button><button data-m="up" type="button">Enviar imagem</button></div>
+    <div class="m-body" data-p="ia">
+      <div class="two">
+        <label class="field">Produto <select id="gTipo"></select></label>
+        <label class="field">Quantas opções <select id="gN"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+      </div>
+      <label class="field">Descreva o cenário (em português)
+        <textarea id="gIdeia" rows="2" placeholder="Ex.: jovem em uma cafeteria moderna, luz de fim de tarde, plantas ao fundo"></textarea></label>
+      <div class="btns"><button class="btn ghost" id="gPrompt" type="button">1. Criar prompt com IA (Groq)</button><button class="btn primary" id="gGerar" type="button">2. Gerar imagens (FLUX)</button></div>
+      <label class="field">Prompt (pode editar; também serve para outra IA de imagem)
+        <textarea id="gTexto" rows="5"></textarea></label>
+      <div class="btns"><button class="btn ghost" id="gCopiar" type="button">Copiar prompt</button><span class="hint" id="gStatus"></span></div>
+      <div class="opts" id="gOpts"></div>
+    </div>
+    <div class="m-body" data-p="up" hidden>
+      <label class="drop" id="drop"><input id="upFile" type="file" accept="image/*" hidden><b>Clique ou arraste a foto aqui</b><span>JPG, PNG ou WebP. Foto comum: recortada em quadrado (1254 × 1254). PNG/WebP <b>com fundo transparente</b>: entra inteira, a máscara fica presa ao recorte e você escolhe o fundo depois.</span></label>
+      <label class="field" id="upTipoW">Produto <select id="upTipo"></select></label>
+    </div>
+  </div>
+</div>
+
+<!-- conexão com o GitHub -->
+<div class="modal" id="ghModal" hidden>
+  <div class="dlg mid" role="dialog" aria-modal="true" aria-labelledby="ghTit">
+    <button class="x" id="ghFechar" type="button" aria-label="Fechar">×</button>
+    <h2 id="ghTit">Conectar ao GitHub (uma vez só)</h2>
+    <p class="hint">Para o botão <b>Publicar no site</b> gravar direto no repositório <b id="ghRepo"></b>, o GitHub pede uma chave de acesso (token). Ela fica guardada só neste navegador.</p>
+    <ol class="steps">
+      <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com › Settings › Developer settings › Fine-grained tokens › Generate new token</a>.</li>
+      <li><b>Token name:</b> “Admin Mockup 2D”. <b>Expiration:</b> o prazo que preferir (ex.: 1 ano).</li>
+      <li><b>Repository access:</b> “Only select repositories” → escolha <b>Mockup-2D</b> (só ele).</li>
+      <li><b>Permissions › Repository permissions › Contents:</b> “Read and write”. Nada mais.</li>
+      <li>Clique em <b>Generate token</b>, copie e cole abaixo.</li>
+    </ol>
+    <label class="field">Token <input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <label class="mini chk"><input id="ghLembrar" type="checkbox" checked> Lembrar neste navegador (desmarque em computador compartilhado)</label>
+    <div class="btns" style="margin-top:12px"><button class="btn ghost" id="ghSair" type="button">Desconectar</button><button class="btn primary" id="ghSalvar" type="button">Testar e conectar</button></div>
+    <p class="hint" id="ghStatus" style="margin-top:8px"></p>
+  </div>
+</div>
+
+<!-- login -->
+<div class="gate" id="gate" hidden>
+  <div class="dlg small">
+    <div class="mark big">A</div>
+    <h2>Área do administrador</h2>
+    <p id="gateMsg">Entre com a conta autorizada.</p>
+    <button class="btn primary wide" id="gateBtn" type="button">Entrar com Google</button>
+  </div>
+</div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="../data/cenarios.js"></script>
+<script src="../data/canecas.js"></script>
+<script src="../js/cor.js"></script>
+<script src="js/config.js"></script>
+<script src="js/sam.js"></script>
+<script src="js/maskops.js"></script>
+<script src="js/automask.js"></script>
+<script src="js/ia.js"></script>
+<script src="js/store.js"></script>
+<script src="js/gh.js"></script>
+<script src="js/editor.js"></script>
 </body>
 </html>
