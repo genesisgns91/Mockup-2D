@@ -10,13 +10,18 @@ const Fundo = (() => {
     const g = c.getContext('2d'); g.drawImage(cut, 0, 0, W, H); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     sil.set(cut, c); return c;
   }
-  /* f: {transparente, cor, img, bx/by/bw (posição e largura do fundo, em px de 1254) ou escala/px/py, desfoque (px em 1254), sombra (0..1)}
+  /* f: {transparente, cor, grad {c1,c2,dir}, img, bx/by/bw (posição e largura do fundo, em px de 1254) ou escala/px/py, desfoque (px em 1254), sombra (0..1)}
      bg: imagem do fundo ou null. Sem fundo (transparente): só o recorte (e a sombra, se houver). */
   function compor(g, W, H, cut, bg, f = {}) {
     const k = W / 1254, desf = (f.desfoque || 0) * k, sombra = f.sombra == null ? .5 : f.sombra;
     g.save(); g.clearRect(0, 0, W, H);
     if (!f.transparente) {
-      g.fillStyle = f.cor || '#d9d2cb'; g.fillRect(0, 0, W, H);
+      if (f.grad) {                                            // gradiente: {c1, c2, dir: v | h | d | r}
+        const { c1, c2, dir } = f.grad, gr = dir === 'r' ? g.createRadialGradient(W / 2, H * .45, 0, W / 2, H * .45, Math.hypot(W, H) * .6)
+          : g.createLinearGradient(0, 0, dir === 'v' ? 0 : W, dir === 'h' ? 0 : H);
+        gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr;
+      } else g.fillStyle = f.cor || '#d9d2cb';
+      g.fillRect(0, 0, W, H);
       if (bg) {
         const iw = bg.naturalWidth || bg.width, ih = bg.naturalHeight || bg.height;
         let x, y, w, h;

@@ -8,6 +8,13 @@ const p2=n=>String(n).padStart(2,'0'),clampv=(v,a,b)=>Math.max(a,Math.min(b,v));
 const SC=CENARIOS.map(c=>({...c,src:`assets/cena-${p2(c.id)}.webp`,thumb:`assets/thumbs/cena-${p2(c.id)}.webp`}));
 /* cenário recortado (produto sem fundo + vários fundos que o cliente escolhe): arquivos em assets/recortes e assets/fundos */
 const vq=s=>s.v?'?v='+s.v:'',fundoSel=JSON.parse(localStorage.getItem('almatie.fundos')||'{}');
+/* fundo criado pelo próprio cliente (cor, gradiente ou imagem). A imagem fica só nesta sessão do navegador. */
+const perso=Object.assign({cor:'#e9e4df',g1:'#fbe3ef',g2:'#8d43a5',dir:'v',sombra:true},JSON.parse(localStorage.getItem('almatie.fundoPerso')||'{}'));let persoImg=null;
+const salvaPerso=()=>{try{localStorage.setItem('almatie.fundoPerso',JSON.stringify(perso))}catch(e){}};
+function fundoPerso(id){const sb=perso.sombra?.4:0;
+ if(id==='p:cor')return{id,cor:perso.cor,sombra:sb};
+ if(id==='p:grad')return{id,grad:{c1:perso.g1,c2:perso.g2,dir:perso.dir},sombra:sb};
+ if(id==='p:img'&&persoImg)return{id,cor:'#ddd',sombra:sb,_im:persoImg};return null}
 const P={cx:600,cy:600,w:300,h:300,rot:0,alpha:92,dobra:60,luz:85,modo:'mult',lock:true};
 let cur=SC[0],scene=null,art=null,artBlob=null,artName='',sel=true,drag=null,guides=[],filt='todos',q='',hist=[],hi=-1,raf=0,tok=0;
 const cache=new Map();
@@ -117,17 +124,34 @@ async function setTint(hex,quiet){tint=hex||null;if(quiet)return true;const ok=a
 /* ---------- cenários e estampa ---------- */
 /* monta a foto do cenário recortado com o fundo escolhido */
 async function montarRecorte(s){
- const fs=s.fundos||[],f=fs.find(x=>x.id===fundoSel[s.id])||fs[0]||{};
- const[cut,bg]=await Promise.all([loadImg(`assets/recortes/cena-${p2(s.id)}.png`+vq(s)),f.img?loadImg(`assets/fundos/cena-${p2(s.id)}-${f.id}.webp`+vq(s)).catch(()=>null):null]);
- transp=!!f.transparente;const c=document.createElement('canvas');c.width=cut.naturalWidth;c.height=cut.naturalHeight;Fundo.compor(c.getContext('2d'),c.width,c.height,cut,bg,f);return c}
+ const fs=s.fundos||[],sel=fundoSel[s.id],f=(sel&&sel.startsWith('p:')&&fundoPerso(sel))||fs.find(x=>x.id===sel)||fs[0]||{};
+ const[cut,bg]=await Promise.all([loadImg(`assets/recortes/cena-${p2(s.id)}.png`+vq(s)),f._im?f._im:f.img?loadImg(`assets/fundos/cena-${p2(s.id)}-${f.id}.webp`+vq(s)).catch(()=>null):null]);
+ transp=!!f.transparente&&!(sel&&sel.startsWith('p:'));const c=document.createElement('canvas');c.width=cut.naturalWidth;c.height=cut.naturalHeight;Fundo.compor(c.getContext('2d'),c.width,c.height,cut,bg,f);return c}
 function pintarFundos(){
- const box=$('fundoBox');if(!box)return;const fs=cur.recorte?cur.fundos||[]:[];box.hidden=fs.length<2;if(fs.length<2)return;
- const sel=fundoSel[cur.id]||fs[0].id;
- $('fundoSw').innerHTML=fs.map(f=>`<button type="button" data-f="${f.id}" class="${f.id===sel?'on':''}" title="${f.nome||'Fundo'}" aria-label="Fundo: ${f.nome||f.id}" style="${f.transparente?'':f.img?`background-image:url(assets/fundos/cena-${p2(cur.id)}-${f.id}.webp${vq(cur)})`:`background:${f.cor||'#ddd'}`}"${f.transparente?' data-t="1"':''}></button>`).join('');
+ const box=$('fundoBox');if(!box)return;box.hidden=!cur.recorte;if(!cur.recorte)return;
+ const fs=cur.fundos||[];let sel=fundoSel[cur.id]||(fs[0]&&fs[0].id);if(sel==='p:img'&&!persoImg)sel=fs[0]&&fs[0].id;
+ const prontos=fs.map(f=>`<button type="button" data-f="${f.id}" class="${f.id===sel?'on':''}" title="${f.nome||'Fundo'}" aria-label="Fundo: ${f.nome||f.id}" style="${f.transparente?'':f.img?`background-image:url(assets/fundos/cena-${p2(cur.id)}-${f.id}.webp${vq(cur)})`:`background:${f.cor||'#ddd'}`}"${f.transparente?' data-t="1"':''}></button>`).join('');
+ const pz=(id,rot,ico,st='')=>`<button type="button" class="pz${sel===id?' on':''}" data-f="${id}" title="${rot}" aria-label="Fundo personalizado: ${rot}"${st}>${ico}${rot}</button>`;
+ $('fundoSw').innerHTML=prontos
+  +pz('p:cor','Cor',`<i style="background:${perso.cor}"></i>`)
+  +pz('p:grad','Gradiente','',` style="background:linear-gradient(135deg,${perso.g1},${perso.g2})"`)
+  +pz('p:img','Imagem',persoImg?'':'<svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/></svg>',persoImg?` style="background-image:url(${persoImg.src});background-size:cover;color:#fff;text-shadow:0 1px 3px #000"`:'');
+ const k=sel&&sel.startsWith('p:')?sel.slice(2):'';$('fundoCustom').hidden=!k;
+ $('fundoCustom').querySelectorAll('[data-k]').forEach(d=>d.hidden=d.dataset.k!==k);
+ $('fCor').value=perso.cor;$('fG1').value=perso.g1;$('fG2').value=perso.g2;$('fGDir').value=perso.dir;$('fSombra').checked=perso.sombra;
 }
-async function setFundo(fid){if(!cur.recorte)return;fundoSel[cur.id]=fid;try{localStorage.setItem('almatie.fundos',JSON.stringify(fundoSel))}catch(e){}
+async function setFundo(fid){if(!cur.recorte)return;if(fid==='p:img'&&!persoImg)fid=(cur.fundos&&cur.fundos[0]&&cur.fundos[0].id)||'p:cor';fundoSel[cur.id]=fid;try{localStorage.setItem('almatie.fundos',JSON.stringify(fundoSel))}catch(e){}
  const t=++tok;const c=await montarRecorte(cur);if(t!==tok)return;scene=c;await applyTint();if(t!==tok)return;pintarFundos();render()}
-if($('fundoSw'))$('fundoSw').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(b)setFundo(b.dataset.f)});
+if($('fundoSw')){
+ $('fundoSw').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;
+  if(b.dataset.f==='p:img'&&(!persoImg||fundoSel[cur.id]==='p:img')){$('fImg').click();return}setFundo(b.dataset.f)});
+ let raf=0;const ref=()=>{salvaPerso();cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>setFundo(fundoSel[cur.id]))};
+ $('fCor').addEventListener('input',e=>{perso.cor=e.target.value;ref()});
+ $('fG1').addEventListener('input',e=>{perso.g1=e.target.value;ref()});$('fG2').addEventListener('input',e=>{perso.g2=e.target.value;ref()});
+ $('fGDir').addEventListener('change',e=>{perso.dir=e.target.value;ref()});$('fSombra').addEventListener('change',e=>{perso.sombra=e.target.checked;ref()});
+ $('fImg').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const im=await loadImg(URL.createObjectURL(f));if(persoImg)URL.revokeObjectURL(persoImg.src);persoImg=im;setFundo('p:img')}catch(err){}});
+}
 async function load(id){const s=SC.find(x=>x.id==id);if(!s)return false;const t=++tok;cur=s;
  try{transp=false;const img=s.recorte?await montarRecorte(s):await loadImg(s.src);if(t!==tok)return false;scene=img;pintarFundos();await applyTint();if(t!==tok)return false;fit();P.dobra=s.dobra;syncUI();commit();render();
   const i=SC.indexOf(s);(window.requestIdleCallback||setTimeout)(()=>[1,-1].forEach(d=>SC[i+d]&&!SC[i+d].recorte&&loadImg(SC[i+d].src).catch(()=>0)));return true}

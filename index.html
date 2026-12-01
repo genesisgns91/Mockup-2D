@@ -65,6 +65,18 @@
     <div class="field" id="fundoBox" data-only="g" hidden>
       <span class="lbl">Fundo do cenário</span>
       <div class="csw fsw" id="fundoSw"></div>
+      <div class="fcustom" id="fundoCustom" hidden>
+        <div data-k="cor"><label class="check cpick"><input type="color" id="fCor" value="#e9e4df"> Escolher a cor do fundo</label></div>
+        <div data-k="grad" class="fgrad">
+          <input type="color" id="fG1" value="#fbe3ef" aria-label="Primeira cor do gradiente">
+          <input type="color" id="fG2" value="#8d43a5" aria-label="Segunda cor do gradiente">
+          <select id="fGDir" aria-label="Direção do gradiente"><option value="v">↓ Vertical</option><option value="h">→ Horizontal</option><option value="d">↘ Diagonal</option><option value="r">◎ Radial</option></select>
+        </div>
+        <div data-k="img"><label class="btn ghost sm" for="fImg">Trocar imagem de fundo</label></div>
+        <label class="check"><input type="checkbox" id="fSombra" checked> Sombra suave atrás do produto</label>
+      </div>
+      <input id="fImg" type="file" accept="image/*" hidden>
+      <div class="hint">Use um fundo pronto ou crie o seu: cor, gradiente ou uma imagem sua (ela fica só no seu navegador).</div>
     </div>
     <div id="panelG" data-only="g">
       <details open><summary>Posição e tamanho</summary>

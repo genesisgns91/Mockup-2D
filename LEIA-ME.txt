@@ -63,6 +63,8 @@ Endereço: https://genesisgns91.github.io/Mockup-2D/admin/
   modelo, a máscara é refeita sozinha na nova posição. O padrão é "Sem fundo" (transparente): no site aparece xadrez e o PNG
   baixado sai sem fundo. No site, o cliente escolhe o fundo em "Fundo do cenário" (aparece quando há 2 ou mais).
   Arquivos: assets/recortes/cena-XX.png (produto sem fundo) e assets/fundos/cena-XX-fN.webp (cada fundo);
+  No site, além dos fundos criados no admin, o cliente pode criar o próprio fundo: cor lisa, gradiente (2 cores,
+  vertical/horizontal/diagonal/radial) ou uma imagem dele (fica só no navegador dele; nada é enviado).
   assets/cena-XX.webp continua sendo a foto com o fundo principal (miniatura e compatibilidade).
 - Salvar guarda o cenário como rascunho NESTE navegador (selo "● não publicado").
 - PUBLICAR NO SITE: envia tudo o que foi salvo direto para o repositório, num único commit (imagens, máscaras,
