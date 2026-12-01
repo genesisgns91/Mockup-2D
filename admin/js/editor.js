@@ -765,23 +765,44 @@
     } catch (e) { toast('Rascunhos indisponíveis neste navegador', true); }
     contarPendentes();
     $('board').style.display = 'none'; setTool('pos'); renderList();
-    if (!window.crossOriginIsolated) console.info('IA em 1 núcleo (sem isolamento de origem).');
   }
   const addScript = (src) => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('Não carregou ' + src)); document.head.appendChild(s); });
+  const ERROS = {
+    'auth/invalid-credential': 'E-mail ou senha incorretos.', 'auth/wrong-password': 'E-mail ou senha incorretos.', 'auth/user-not-found': 'E-mail ou senha incorretos.',
+    'auth/invalid-email': 'E-mail inválido.', 'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
+    'auth/popup-closed-by-user': 'A janela do Google foi fechada antes de concluir.', 'auth/cancelled-popup-request': 'A janela do Google foi fechada antes de concluir.',
+    'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente de novo.',
+    'auth/unauthorized-domain': 'Este endereço ainda não está autorizado no Firebase (Authentication › Settings › Authorized domains).',
+    'auth/network-request-failed': 'Sem conexão com o Firebase. Verifique a internet.', 'auth/operation-not-allowed': 'Este tipo de login não está ativado no Firebase.',
+  };
+  const msgErro = (e) => ERROS[e && e.code] || ('Não foi possível entrar: ' + ((e && e.message) || e));
+  const gateMsg = (t, err) => { $('gateMsg').textContent = t; $('gateMsg').classList.toggle('err', !!err); };
   (async () => {
     if (!C.firebase) return iniciar(null);
-    $('gate').hidden = false;
+    $('gate').hidden = false; gateMsg('Verificando o acesso…');
     try {
       await addScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
       await addScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');
       firebase.initializeApp(C.firebase); const auth = firebase.auth();
-      $('gateBtn').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => { $('gateMsg').textContent = 'Não foi possível entrar: ' + e.message; });
+      auth.languageCode = 'pt-BR';
+      const admins = C.admins.map((x) => x.toLowerCase());
+      let negado = '', iniciou = false;
+      $('gateBtn').onclick = () => { gateMsg('Abrindo o Google…'); auth.signInWithPopup(new firebase.auth.GoogleAuthProvider().setCustomParameters({ prompt: 'select_account' })).catch((e) => gateMsg(msgErro(e), true)); };
+      $('gateForm').onsubmit = (e) => {
+        e.preventDefault(); gateMsg('Entrando…'); $('gateEntrar').disabled = true;
+        auth.signInWithEmailAndPassword($('gateEmail').value.trim(), $('gateSenha').value).catch((er) => gateMsg(msgErro(er), true)).finally(() => { $('gateEntrar').disabled = false; });
+      };
+      $('gateEsqueci').onclick = () => {
+        const em = $('gateEmail').value.trim(); if (!em) { gateMsg('Digite seu e-mail no campo acima e clique de novo em “Esqueci minha senha”.', true); return; }
+        auth.sendPasswordResetEmail(em).then(() => gateMsg('Se esse e-mail tiver conta, chegará um link para criar uma nova senha.')).catch((e) => gateMsg(msgErro(e), true));
+      };
+      $('btnSair').onclick = () => { if (E.dirty && !confirm('Há alterações não salvas. Sair mesmo assim?')) return; E.dirty = false; auth.signOut().then(() => location.reload()); };
       auth.onAuthStateChanged((u) => {
-        if (!u) { $('gate').hidden = false; $('app').hidden = true; return; }
-        const ok = C.admins.map((x) => x.toLowerCase()).includes((u.email || '').toLowerCase());
-        if (!ok) { $('gateMsg').textContent = `A conta ${u.email} não é administradora.`; $('gateBtn').textContent = 'Entrar com outra conta'; auth.signOut(); return; }
-        iniciar(u.email);
+        if (!u) { $('app').hidden = true; $('gate').hidden = false; gateMsg(negado || 'Entre com a conta de administrador.', !!negado); return; }
+        if (!admins.includes((u.email || '').toLowerCase())) { negado = `A conta ${u.email} não tem acesso de administrador.`; $('app').hidden = true; auth.signOut(); return; }
+        negado = ''; $('btnSair').hidden = false;
+        if (!iniciou) { iniciou = true; iniciar(u.email); } else { $('gate').hidden = true; $('app').hidden = false; }
       });
-    } catch (e) { $('gateMsg').textContent = 'Falha ao carregar o login: ' + e.message; }
+    } catch (e) { gateMsg('Falha ao carregar o login: ' + e.message + ' Verifique a internet e recarregue a página.', true); }
   })();
 })();

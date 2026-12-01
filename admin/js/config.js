@@ -1,13 +1,20 @@
 'use strict';
 /* ===== CONFIGURAÇÃO DA ÁREA DO ADMINISTRADOR (só isto precisa ser editado) ===== */
 window.ADMIN_CONFIG = {
-  /* LOGIN. Enquanto "firebase" for null, o editor abre em MODO LOCAL (sem login).
-     Isso é seguro: o editor não grava nada no site sozinho, ele só gera um ZIP no SEU computador,
-     que você mesma envia ao GitHub. Para exigir login, cole aqui a configuração do app Web do Firebase
-     (Console do Firebase > Configurações do projeto > Seus apps) e ative o login com Google em Authentication. */
-  firebase: null,
-  /* e-mails que podem entrar como administrador (quando o login estiver ativo) */
-  admins: [],
+  /* LOGIN (Firebase Authentication do projeto mockup-2d). Só os e-mails da lista "admins" entram,
+     seja com Google ou com e-mail e senha. A configuração abaixo é pública por natureza (não é senha):
+     quem protege é a lista de admins + o token do GitHub, que fica só no seu navegador.
+     Para voltar ao modo local (sem login), troque firebase por null. */
+  firebase: {
+    apiKey: 'AIzaSyAbarXWsgcjo6SN2pD9Qq_SYr7ceMieNac',
+    authDomain: 'mockup-2d.firebaseapp.com',
+    projectId: 'mockup-2d',
+    storageBucket: 'mockup-2d.firebasestorage.app',
+    messagingSenderId: '60451665113',
+    appId: '1:60451665113:web:0ab94bb8d824afc47f7ac8',
+  },
+  /* e-mails que podem entrar como administrador */
+  admins: ['genesisgns@gmail.com'],
 
   /* PUBLICAÇÃO DIRETA: repositório onde o botão "Publicar no site" grava as alterações (GitHub Pages atualiza sozinho) */
   github: { owner: 'genesisgns91', repo: 'Mockup-2D', branch: 'main' },

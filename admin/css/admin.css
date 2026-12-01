@@ -147,3 +147,9 @@ button{cursor:pointer}
 .ajuste b{font-size:12.5px}
 [data-alvo].on{background:var(--ink);color:#fff;border-color:var(--ink)}
 #ov{position:absolute}
+.gbtn{gap:10px;margin-top:4px}
+.ou{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:14px 0}
+.ou::before,.ou::after{content:"";flex:1;height:1px;background:var(--line)}
+#gateForm{text-align:left}
+.linkbtn{border:0;background:none;color:var(--purple);font-size:12.5px;margin-top:10px;text-decoration:underline}
+#gateMsg.err{color:var(--bad);font-weight:600}

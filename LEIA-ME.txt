@@ -73,8 +73,10 @@ Endereço: https://genesisgns91.github.io/Mockup-2D/admin/
   permissão "Contents: Read and write". Ele fica guardado só neste navegador; "Desconectar" apaga.
   Repositório e branch: admin/js/config.js (github).
 - "Baixar ZIP" continua disponível como alternativa manual.
-- Login: enquanto admin/js/config.js tiver firebase:null, abre em modo local (o editor não altera o site sozinho).
-  Para exigir login com Google, preencha firebase e admins nesse arquivo.
+- Login: Firebase (projeto mockup-2d), com Google ou e-mail e senha. Só os e-mails em admin/js/config.js (admins)
+  entram; hoje: genesisgns@gmail.com. Para e-mail e senha, a conta precisa existir no Firebase
+  (Authentication › Users › Add user). Para o Google funcionar no site publicado, o domínio genesisgns91.github.io
+  precisa estar em Authentication › Settings › Authorized domains.
 - Workers de IA e lista de cenários prioritários: admin/js/config.js.
 - Atalhos: P ponto +, N ponto −, B pincel incluir, E pincel tirar, R área, H mover (ou segure Espaço),
   1–5 trocam a vista, 0 ajusta o zoom, Ctrl+Z / Ctrl+Shift+Z, Ctrl+S salva.
