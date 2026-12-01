@@ -61,6 +61,7 @@
           <button data-t="add" type="button" title="Pintar para incluir">🖌<span>Pincel incluir</span></button>
           <button data-t="del" type="button" title="Pintar para tirar">⌫<span>Pincel tirar</span></button>
           <button data-t="zona" type="button" title="Desenhar a área de impressão da estampa">▭<span>Área da estampa</span></button>
+          <button data-t="ajuste" type="button" title="Mover e redimensionar a modelo ou o fundo (cenários recortados)">⤢<span>Posicionar</span></button>
         </div>
         <label class="mini">Pincel <input id="brush" type="range" min="4" max="120" value="28"><b id="brushV">28</b></label>
         <label class="mini chk"><input id="brushSmart" type="checkbox" checked> Respeitar bordas</label>
@@ -99,7 +100,12 @@
         <h3>Fundos do cenário <small>(o cliente escolhe no site)</small></h3>
         <p class="hint">A imagem é um recorte: a máscara nunca passa da borda dele. Fundo é opcional — “Sem fundo” deixa o produto transparente. Cada fundo que você criar vira uma opção para o cliente; o <b>principal</b> aparece primeiro e na miniatura.</p>
         <div class="fundos" id="fundosLista"></div>
-        <label class="mini chk" style="margin-bottom:8px"><input id="bgSem" type="checkbox"> Sem fundo (transparente)</label>
+        <div class="ajuste">
+          <b>Posição e tamanho</b>
+          <p class="hint">Clique em um botão e use a caixa na imagem: arraste por dentro para mover e puxe um canto para aumentar ou diminuir.</p>
+          <div class="btns"><button class="btn ghost" data-alvo="modelo" type="button">⤢ Ajustar modelo</button><button class="btn ghost" id="modeloCentro" type="button">Encaixar modelo</button></div>
+        </div>
+        <label class="mini chk" style="margin:10px 0 8px"><input id="bgSem" type="checkbox"> Sem fundo (transparente)</label>
         <label class="field">Nome do fundo <input id="bgNome" type="text" maxlength="40"></label>
         <div id="bgOpcoes">
         <label class="row">Cor lisa <input id="bgCor" type="color" value="#d9d2cb"></label>
@@ -108,10 +114,7 @@
         <button class="btn ghost wide" id="bgGerar" type="button">Gerar fundo</button>
         <p class="hint" id="bgStatus"></p>
         <div id="bgPos">
-          <label class="row">Tamanho do fundo <input id="bgEsc" type="range" min="100" max="300" value="100"><b id="bgEscV">100%</b></label>
-          <label class="row">Posição ↔ <input id="bgPx" type="range" min="-100" max="100" value="0"><b></b></label>
-          <label class="row">Posição ↕ <input id="bgPy" type="range" min="-100" max="100" value="0"><b></b></label>
-          <button class="btn ghost wide" id="bgCentro" type="button" style="margin-top:6px">Centralizar fundo</button>
+          <div class="btns" style="margin-top:8px"><button class="btn ghost" data-alvo="fundo" type="button">⤢ Ajustar fundo</button><button class="btn ghost" id="bgCentro" type="button">Cobrir o quadro</button></div>
         </div>
         <label class="row">Desfoque <input id="bgDesf" type="range" min="0" max="14" value="0"><b id="bgDesfV">0 px</b></label>
         </div>

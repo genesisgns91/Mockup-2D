@@ -69,7 +69,7 @@
       Object.assign(E, { key, sc: s, img: c, W, H, D: g.getImageData(0, 0, W, H).data, fab: null, autoPts: [], manPts: (s.draft && s.draft.manPts) || [], sam: null, auto: null,
         addL: new Uint8Array(W * H), delL: new Uint8Array(W * H), alpha: new Uint8Array(W * H), sugs: [], zona: s.zona ? s.zona.slice() : null, dirty: false, origem: 'nenhuma',
         imageBlob: (s.draft && s.draft.imageBlob) || null, thumbBlob: (s.draft && s.draft.thumbBlob) || null, ver: (s.draft && s.draft.imgVer) || 'orig', samPronto: false, review: null });
-      E.recorte = null; E.fundos = null;
+      E.recorte = null; E.fundos = null; E.cutOrig = null; E.modelo = null; E.arrastando = false; if (tool === 'ajuste') tool = 'pos';
       if (cut) {
         const fs = [];
         for (const f of (s.fundos && s.fundos.length ? s.fundos : [fundoPadrao(1)])) {
@@ -77,6 +77,10 @@
           fs.push({ ...f, _im: src ? await loadImg(src).catch(() => null) : null });
         }
         E.img = document.createElement('canvas'); E.img.width = W; E.img.height = H;   // a foto final é outra tela; o recorte fica intacto
+        // original da modelo (para mover/redimensionar sem perder qualidade); sem ele, o próprio recorte serve de original
+        const orig = s.draft && s.draft.cutOrigBlob ? await loadImg(urlOf('o' + key, s.draft.cutOrigBlob)).catch(() => null) : null;
+        E.cutOrig = orig || c; E.cutOrigBlob = (s.draft && s.draft.cutOrigBlob) || null; E.modelo = orig && s.draft.modelo ? { ...s.draft.modelo } : { x: 0, y: 0, w: W }; E.cutMudou = false;
+        if (!orig) { const cc = document.createElement('canvas'); cc.width = W; cc.height = H; cc.getContext('2d').drawImage(c, 0, 0); E.cutOrig = cc; }
         prepararRecorte(c, (s.draft && s.draft.cutBlob) || null, fs);
       }
       // máscara existente (rascunho salvo ou a do site)
@@ -85,8 +89,8 @@
       else if (!s.isNew && !(s.draft && s.draft.imageBlob)) mi = await loadImg(s.mask).catch(() => null);
       if (mi) { const M = Cor.maskPixels(mi, W, H, (q, im) => q.drawImage(im, 0, 0, W, H)); E.auto = M; E.origem = s.draft && s.draft.maskBlob ? 'rascunho' : 'site'; }
       for (const [k, v] of [['board', ''], ['empty', 'none']]) $(k).style.display = v;
-      $('cv').width = $('ov').width = W; $('cv').height = $('ov').height = H;
-      $('cv').style.width = $('ov').style.width = W + 'px'; $('cv').style.height = $('ov').style.height = H + 'px';
+      $('cv').width = W; $('cv').height = H; $('cv').style.width = W + 'px'; $('cv').style.height = H + 'px';
+      $('ov').width = W + 2 * PAD; $('ov').height = H + 2 * PAD; $('ov').style.width = (W + 2 * PAD) + 'px'; $('ov').style.height = (H + 2 * PAD) + 'px'; $('ov').style.left = $('ov').style.top = -PAD + 'px';
       hist = []; hi = -1; compor(); push(); fit(); painel(); renderList(); render();
       busy(false);
       prepararIA();
@@ -128,7 +132,7 @@
   function compositar() {
     if (!E.recorte) return;
     const f = E.fundos[E.fi], W = E.recorte.cut.width, H = E.recorte.cut.height, g = E.img.getContext('2d', { willReadFrequently: true });
-    Fundo.compor(g, W, H, E.recorte.cut, f._im || null, f);
+    Fundo.compor(g, W, H, E.arrastando ? assarRecorte(E.modelo) : E.recorte.cut, f._im || null, f);
     E.D = g.getImageData(0, 0, W, H).data; corCache = null;
     if (E.key) render();
   }
@@ -137,8 +141,6 @@
     const f = E.fundos[E.fi];
     $('fundosLista').innerHTML = E.fundos.map((x, i) => `<button type="button" class="ft${i === E.fi ? ' on' : ''}" data-i="${i}" title="${x.nome}" style="${x.transparente ? '' : x._im ? `background-image:url(${x._im.src})` : `background:${x.cor}`}"${x.transparente ? ' data-t="1"' : ''}>${i === 0 ? '<i>principal</i>' : ''}</button>`).join('') + '<button type="button" class="ft add" id="fundoAdd" title="Adicionar outro fundo">＋</button>';
     $('bgSem').checked = !!f.transparente; $('bgOpcoes').hidden = !!f.transparente; $('bgPos').hidden = !f._im || !!f.transparente;
-    $('bgEsc').value = Math.round((f.escala || 1) * 100); $('bgEscV').textContent = Math.round((f.escala || 1) * 100) + '%';
-    $('bgPx').value = Math.round((f.px || 0) * 100); $('bgPy').value = Math.round((f.py || 0) * 100);
     $('bgNome').value = f.nome; $('bgCor').value = f.cor || '#d9d2cb'; $('bgDesf').value = f.desfoque; $('bgDesfV').textContent = f.desfoque + ' px'; $('bgSombra').value = Math.round(f.sombra * 100); $('bgSombraV').textContent = Math.round(f.sombra * 100) + '%';
     $('bgTirar').disabled = !f._im; $('bgDel').disabled = E.fundos.length < 2; $('bgPrinc').disabled = E.fi === 0;
   }
@@ -152,16 +154,12 @@
   $('bgNome').oninput = (e) => { fa().nome = e.target.value; E.dirty = true; $('btnSalvar').disabled = false; };
   $('bgCor').oninput = (e) => { Object.assign(fa(), { cor: e.target.value, img: false, _im: null, bgBlob: null, transparente: false }); mudouFundo(); };
   $('bgSem').onchange = (e) => { const f = fa(); f.transparente = e.target.checked; if (f.transparente) { f.sombra = 0; if (/^Fundo \d+$/.test(f.nome)) f.nome = 'Sem fundo'; } else if (f.nome === 'Sem fundo') f.nome = 'Fundo ' + String(f.id).replace(/\D/g, ''); mudouFundo(); };
-  $('bgEsc').oninput = (e) => { fa().escala = e.target.value / 100; mudouFundo(); };
-  $('bgPx').oninput = (e) => { fa().px = e.target.value / 100; mudouFundo(); };
-  $('bgPy').oninput = (e) => { fa().py = e.target.value / 100; mudouFundo(); };
-  $('bgCentro').onclick = () => { Object.assign(fa(), { escala: 1, px: 0, py: 0 }); mudouFundo(); };
   $('bgDesf').oninput = (e) => { fa().desfoque = +e.target.value; mudouFundo(); };
   $('bgSombra').oninput = (e) => { fa().sombra = e.target.value / 100; mudouFundo(); };
   $('bgTirar').onclick = () => { Object.assign(fa(), { img: false, _im: null, bgBlob: null }); mudouFundo(); };
   $('bgDel').onclick = () => { if (E.fundos.length < 2) return; E.fundos.splice(E.fi, 1); E.fi = Math.max(0, E.fi - 1); mudouFundo(); };
   $('bgPrinc').onclick = () => { const [f] = E.fundos.splice(E.fi, 1); E.fundos.unshift(f); E.fi = 0; mudouFundo(); };
-  async function usarFundo(blob) { const im = await loadImg(URL.createObjectURL(blob)); const f = fa(); Object.assign(f, { _im: im, bgBlob: blob, img: true, transparente: false, escala: 1, px: 0, py: 0 }); if (f.nome === 'Sem fundo') f.nome = 'Fundo ' + String(f.id).replace(/\D/g, ''); if (!f.sombra) f.sombra = .5; mudouFundo(); toast('Fundo aplicado ✓'); }
+  async function usarFundo(blob) { const im = await loadImg(URL.createObjectURL(blob)); const f = fa(); Object.assign(f, { _im: im, bgBlob: blob, img: true, transparente: false, escala: 1, px: 0, py: 0 }); delete f.bx; delete f.by; delete f.bw; if (f.nome === 'Sem fundo') f.nome = 'Fundo ' + String(f.id).replace(/\D/g, ''); if (!f.sombra) f.sombra = .5; mudouFundo(); toast('Fundo aplicado ✓'); }
   $('bgFile').onchange = (e) => { const f = e.target.files[0]; if (f) usarFundo(f); e.target.value = ''; };
   $('bgGerar').onclick = async () => {
     const ideia = $('bgIdeia').value.trim(); if (!ideia) { toast('Descreva o fundo (ex.: parede de tijolos com plantas).', true); return; }
@@ -175,6 +173,95 @@
     } catch (e) { $('bgStatus').textContent = '❌ ' + e.message; }
     $('bgGerar').disabled = false;
   };
+  /* ================= caixa de ajuste: mover e redimensionar a MODELO (recorte) e o FUNDO ================= */
+  /* Modelo: a imagem original enviada é posicionada no quadro por {x, y, w} (altura proporcional). Ao soltar, o
+     recorte é refeito nessa posição e a máscara, a área da estampa e os pontos acompanham (sem refazer a máscara).
+     Fundo: cada fundo com imagem guarda {bx, by, bw}; pode passar das bordas do quadro (só o que está dentro aparece). */
+  const PAD = 700;
+  let alvoAjuste = 'modelo';
+  function retModelo() { const T = E.modelo, o = E.cutOrig; return { x: T.x, y: T.y, w: T.w, h: T.w * (o.naturalHeight || o.height) / (o.naturalWidth || o.width) }; }
+  function retFundo() {
+    const f = fa(); if (!f || f.transparente || !f._im) return null;
+    const iw = f._im.naturalWidth, ih = f._im.naturalHeight; if (f.bw) return { x: f.bx, y: f.by, w: f.bw, h: f.bw * ih / iw };
+    const s = Math.max(E.W / iw, E.H / ih) * Math.max(1, f.escala || 1), w = iw * s, h = ih * s;   // formato antigo (escala/posição)
+    return { x: (E.W - w) / 2 + (f.px || 0) * (w - E.W) / 2, y: (E.H - h) / 2 + (f.py || 0) * (h - E.H) / 2, w, h };
+  }
+  const retAlvo = () => (alvoAjuste === 'modelo' ? retModelo() : retFundo());
+  function alca(r, x, y) {                                     // qual alça está sob o cursor (cantos e meio dos lados)
+    const t = 16 / Z.z, P = [[0, 0], [1, 0], [0, 1], [1, 1]];
+    for (const [i, j] of P) if (Math.abs(x - (r.x + r.w * i)) < t && Math.abs(y - (r.y + r.h * j)) < t) return [i, j];
+    return x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h ? 'mover' : null;
+  }
+  function cursorAjuste(x, y) { const r = retAlvo(); if (!r) return 'not-allowed'; const a = alca(r, x, y); return !a ? 'default' : a === 'mover' ? 'move' : (a[0] === a[1] ? 'nwse-resize' : 'nesw-resize'); }
+  function iniciaAjuste(x, y) {
+    let r = retAlvo(), a = r && alca(r, x, y);
+    if (!a && alvoAjuste === 'fundo') { const rm = retModelo(), am = alca(rm, x, y); if (am) { alvoAjuste = 'modelo'; marcaAlvo(); r = rm; a = am; } }
+    if (!a) return;
+    drag = { t: 'ajuste', a, r0: { ...r }, x0: x, y0: y, T0: { ...E.modelo } };
+  }
+  function moveAjuste(x, y) {
+    const { a, r0, x0, y0 } = drag; let r;
+    if (a === 'mover') r = { ...r0, x: r0.x + x - x0, y: r0.y + y - y0 };
+    else {                                                     // redimensiona mantendo a proporção, ancorado no canto oposto
+      const ax = r0.x + r0.w * (1 - a[0]), ay = r0.y + r0.h * (1 - a[1]), sx = Math.abs(x - ax) / r0.w, sy = Math.abs(y - ay) / r0.h, s = Math.max(.05, Math.max(sx, sy));
+      const w = r0.w * s, h = r0.h * s; r = { x: a[0] ? ax : ax - w, y: a[1] ? ay : ay - h, w, h };
+    }
+    if (alvoAjuste === 'modelo') { E.modelo = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w) }; E.arrastando = true; compositar(); }
+    else { Object.assign(fa(), { bx: Math.round(r.x), by: Math.round(r.y), bw: Math.round(r.w) }); compositar(); }
+    overlay();
+  }
+  function fimAjuste() {
+    if (alvoAjuste === 'fundo') { E.dirty = true; $('btnSalvar').disabled = false; painelFundo(); return; }
+    E.arrastando = false; aplicarModelo(drag.T0, E.modelo);
+  }
+  /* refaz o recorte na nova posição e leva junto máscara, área da estampa e pontos */
+  function aplicarModelo(T0, T1) {
+    if (T0.x === T1.x && T0.y === T1.y && T0.w === T1.w) { compositar(); return; }
+    const W = E.W, H = E.H, a = T1.w / T0.w, bx = T1.x - a * T0.x, by = T1.y - a * T0.y;
+    const mc = document.createElement('canvas'); mc.width = W; mc.height = H; const mg = mc.getContext('2d', { willReadFrequently: true }), id = mg.createImageData(W, H);
+    for (let i = 0; i < W * H; i++) { const j = i * 4; id.data[j] = id.data[j + 1] = id.data[j + 2] = 255; id.data[j + 3] = E.alpha[i]; }
+    mg.putImageData(id, 0, 0);
+    const nc = document.createElement('canvas'); nc.width = W; nc.height = H; const ng = nc.getContext('2d', { willReadFrequently: true }); ng.imageSmoothingQuality = 'high';
+    ng.setTransform(a, 0, 0, a, bx, by); ng.drawImage(mc, 0, 0); const nd = ng.getImageData(0, 0, W, H).data, A = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) A[i] = nd[i * 4 + 3];
+    const mp = (p) => [Math.round(p[0] * a + bx), Math.round(p[1] * a + by), ...p.slice(2)];
+    const fi = E.fi, fundos = E.fundos;
+    prepararRecorte(assarRecorte(T1), null, fundos); E.fi = fi;
+    Object.assign(E, { auto: A, sam: Uint8Array.from(A, (v) => v > 127 ? 1 : 0), fab: null, addL: new Uint8Array(W * H), delL: new Uint8Array(W * H),
+      autoPts: E.autoPts.map(mp), manPts: E.manPts.map(mp), sugs: E.sugs.map((q) => ({ ...q, x: Math.round(q.x * a + bx), y: Math.round(q.y * a + by) })),
+      zona: E.zona && [(E.zona[0] * W * a + bx) / W, (E.zona[1] * H * a + by) / H, E.zona[2] * a, E.zona[3] * a].map((v) => Math.round(v * 1e4) / 1e4),
+      ver: 'm' + Date.now(), cutMudou: true, dirty: true });
+    // partes da modelo que antes estavam fora do quadro não tinham máscara: refaz a máscara na nova posição
+    // (os pontos manuais acompanham); até lá fica a máscara antiga reposicionada
+    E.autoQuandoPronto = true;
+    compositar(); compor(); push(); painel(); render(); prepararIA();
+    toast('Modelo ajustada. A máscara será refeita para a nova posição em instantes…');
+  }
+  /* desenha a imagem original da modelo na posição T, num quadro do tamanho do cenário */
+  function assarRecorte(T) {
+    const c = document.createElement('canvas'); c.width = E.W; c.height = E.H; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+    const o = E.cutOrig; g.drawImage(o, T.x, T.y, T.w, T.w * (o.naturalHeight || o.height) / (o.naturalWidth || o.width)); return c;
+  }
+  function caixaAjuste(x, k) {
+    const W = E.W, H = E.H, r = retAlvo();
+    // o que passa do quadro aparece esmaecido (fundo e modelo), para você ver o que fica de fora
+    x.save(); x.beginPath(); x.rect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD); x.rect(0, 0, W, H); x.clip('evenodd'); x.globalAlpha = .35;
+    const f = fa(), rf = retFundo(); if (rf) x.drawImage(f._im, rf.x, rf.y, rf.w, rf.h);
+    const rm = retModelo(); x.drawImage(E.cutOrig, rm.x, rm.y, rm.w, rm.h); x.restore();
+    x.save(); x.strokeStyle = '#fff'; x.lineWidth = 3 * k; x.strokeRect(0, 0, W, H); x.restore();
+    if (!r) { x.fillStyle = '#2a173acc'; x.font = `600 ${18 * k}px sans-serif`; x.fillText('Este fundo não tem imagem para ajustar.', 20 * k, 40 * k); return; }
+    x.save(); x.lineWidth = 2 * k; x.setLineDash([8 * k, 6 * k]); x.strokeStyle = '#fff'; x.strokeRect(r.x, r.y, r.w, r.h); x.lineDashOffset = 7 * k; x.strokeStyle = alvoAjuste === 'modelo' ? '#d83b87' : '#1f7ae0'; x.strokeRect(r.x, r.y, r.w, r.h); x.setLineDash([]);
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { x.fillStyle = '#fff'; x.strokeStyle = alvoAjuste === 'modelo' ? '#d83b87' : '#1f7ae0'; x.lineWidth = 2.5 * k; x.beginPath(); x.rect(r.x + r.w * i - 8 * k, r.y + r.h * j - 8 * k, 16 * k, 16 * k); x.fill(); x.stroke(); }
+    x.fillStyle = alvoAjuste === 'modelo' ? '#d83b87' : '#1f7ae0'; x.font = `700 ${15 * k}px sans-serif`; x.fillText(alvoAjuste === 'modelo' ? 'MODELO' : 'FUNDO', r.x + 6 * k, r.y - 8 * k);
+    x.restore();
+  }
+  function marcaAlvo() { document.querySelectorAll('[data-alvo]').forEach((b) => b.classList.toggle('on', b.dataset.alvo === alvoAjuste)); overlay(); }
+  document.querySelectorAll('[data-alvo]').forEach((b) => { b.onclick = () => { alvoAjuste = b.dataset.alvo; if (alvoAjuste === 'fundo' && !retFundo()) { toast('Escolha um fundo com imagem para ajustar.', true); alvoAjuste = 'modelo'; } setTool('ajuste'); marcaAlvo(); }; });
+  $('bgCentro').onclick = () => { const f = fa(); delete f.bx; delete f.by; delete f.bw; Object.assign(f, { escala: 1, px: 0, py: 0 }); mudouFundo(); };
+  $('modeloCentro').onclick = () => { if (!E.cutOrig) return; const T0 = { ...E.modelo }; E.modelo = encaixe(E.cutOrig); aplicarModelo(T0, E.modelo); };
+  /* encaixe padrão da modelo: inteira, centralizada, apoiada embaixo */
+  function encaixe(o) { const iw = o.naturalWidth || o.width, ih = o.naturalHeight || o.height, S = E.W, k = Math.min(S * .94 / iw, S * .94 / ih), w = iw * k, h = ih * k; return { x: Math.round((S - w) / 2), y: Math.round(S - h - S * .03), w: Math.round(w) }; }
+
   /* foto final com um fundo específico (para a imagem principal/miniatura do site) */
   function fotoCom(f) { const c = document.createElement('canvas'); c.width = E.W; c.height = E.H; Fundo.compor(c.getContext('2d'), E.W, E.H, E.recorte.cut, f._im || null, f); return c; }
 
@@ -277,6 +364,7 @@
   function desenhar() {
     if (!E.key) return;
     const W = E.W, H = E.H, g = $('cv').getContext('2d', { willReadFrequently: true }), D = E.D, A = E.alpha;
+    if (E.arrastando || tool === 'ajuste') { g.clearRect(0, 0, W, H); g.drawImage(E.img, 0, 0); overlay(); return; }
     if (view === 'cor') {
       if (!corCache || corCache.cor !== cor || corCache.A !== E.alphaVer) {
         clearTimeout(corT);
@@ -310,7 +398,8 @@
   let cursor = null, zDrag = null;
   function overlay() {
     if (!E.key) return;
-    const x = $('ov').getContext('2d'), W = E.W, H = E.H, k = 1 / Z.z; x.clearRect(0, 0, W, H);
+    const x = $('ov').getContext('2d'), W = E.W, H = E.H, k = 1 / Z.z; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W + 2 * PAD, H + 2 * PAD); x.setTransform(1, 0, 0, 1, PAD, PAD);
+    if (tool === 'ajuste' && E.recorte) { caixaAjuste(x, k); return; }
     if (E.zona && (E.sc.kind === 'g') && (tool === 'zona' || view !== 'orig')) {
       const [a, b, c, d] = zDrag || E.zona; x.save(); x.lineWidth = 2.5 * k; x.setLineDash([10 * k, 7 * k]); x.strokeStyle = '#fff'; x.strokeRect(a * W, b * H, c * W, d * H); x.lineDashOffset = 8 * k; x.strokeStyle = '#873fa0'; x.strokeRect(a * W, b * H, c * W, d * H); x.restore();
     }
@@ -331,7 +420,7 @@
   $('zIn').onclick = () => zoomEm(1.25); $('zOut').onclick = () => zoomEm(.8); $('zFit').onclick = fit; addEventListener('resize', fit);
   $('stage').addEventListener('wheel', (e) => { if (!E.key) return; e.preventDefault(); const r = $('stage').getBoundingClientRect(); zoomEm(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   const pt = (e) => { const r = $('stage').getBoundingClientRect(); return [(e.clientX - r.left - Z.tx) / Z.z, (e.clientY - r.top - Z.ty) / Z.z]; };
-  function setTool(t) { tool = t; document.querySelectorAll('.tools button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); $('stage').classList.toggle('pan', t === 'mao'); overlay(); }
+  function setTool(t) { if (t === 'ajuste' && !E.recorte) { toast('O ajuste de modelo e fundo é para cenários recortados (imagem sem fundo).', true); return; } tool = t; ov.style.cursor = ''; document.querySelectorAll('.tools button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); $('stage').classList.toggle('pan', t === 'mao'); overlay(); }
   document.querySelector('.tools').onclick = (e) => { const b = e.target.closest('button'); if (b) setTool(b.dataset.t); };
   $('brush').oninput = (e) => { $('brushV').textContent = e.target.value; overlay(); };
 
@@ -341,6 +430,7 @@
   ov.addEventListener('pointerdown', (e) => {
     if (!E.key) return; ov.setPointerCapture(e.pointerId); const [x, y] = pt(e);
     if (tool === 'mao' || espaco || e.button === 1) { drag = { t: 'pan', sx: e.clientX, sy: e.clientY, tx: Z.tx, ty: Z.ty }; return; }
+    if (tool === 'ajuste') { if (E.recorte) iniciaAjuste(x, y); return; }
     if (x < 0 || y < 0 || x >= E.W || y >= E.H) return;
     if (e.button === 2 || ((tool === 'pos' || tool === 'neg') && e.altKey)) {          // apaga o ponto manual mais próximo
       let k = -1, bd = 30 / Z.z; E.manPts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; k = i; } });
@@ -352,13 +442,15 @@
   });
   ov.addEventListener('pointermove', (e) => {
     if (!E.key) return; const [x, y] = pt(e); cursor = [x, y];
-    if (!drag) { if (tool === 'add' || tool === 'del') overlay(); return; }
+    if (!drag) { if (tool === 'add' || tool === 'del') overlay(); if (tool === 'ajuste') ov.style.cursor = cursorAjuste(x, y); return; }
+    if (drag.t === 'ajuste') { moveAjuste(x, y, e.shiftKey); return; }
     if (drag.t === 'pan') { Z.tx = drag.tx + e.clientX - drag.sx; Z.ty = drag.ty + e.clientY - drag.sy; aplicaZ(); }
     else if (drag.t === 'brush') { pinta(drag.last[0], drag.last[1], x, y); drag.last = [x, y]; }
     else if (drag.t === 'zona') { const a = Math.max(0, Math.min(drag.x0, x)) / E.W, b = Math.max(0, Math.min(drag.y0, y)) / E.H, c = Math.min(E.W, Math.max(drag.x0, x)) / E.W, d = Math.min(E.H, Math.max(drag.y0, y)) / E.H; zDrag = [a, b, c - a, d - b]; overlay(); }
   });
   const fim = () => {
     if (!drag) return;
+    if (drag.t === 'ajuste') { fimAjuste(); drag = null; overlay(); return; }
     if (drag.t === 'brush') { E.dirty = true; push(); painel(); render(); }
     if (drag.t === 'zona' && zDrag && zDrag[2] > .03 && zDrag[3] > .03) { E.zona = zDrag.map((v) => Math.round(v * 1e4) / 1e4); E.dirty = true; push(); painel(); }
     zDrag = null; drag = null; overlay();
@@ -448,7 +540,9 @@
     if (E.recorte) {                                           // foto principal = recorte + 1º fundo; recorte e fundos ficam guardados para reeditar
       const fc = fotoCom(E.fundos[0]), im = await canvasBlob(fc, 'image/webp', .92), t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(fc, 0, 0, 360, 360);
       E.imageBlob = im; E.thumbBlob = await canvasBlob(t, 'image/webp', .85);
-      Object.assign(rec, { recorte: true, cutBlob: E.recorte.cutBlob || null, fundos: E.fundos.map(({ _im, ...f }) => ({ ...f, img: !!_im })) });
+      if (E.cutMudou || (!E.recorte.cutBlob && s.isNew)) E.recorte.cutBlob = await canvasBlob(E.recorte.cut, 'image/png');
+      E.cutMudou = false;
+      Object.assign(rec, { cutOrigBlob: E.cutOrigBlob || rec.cutOrigBlob || null, modelo: E.modelo, recorte: true, cutBlob: E.recorte.cutBlob || null, fundos: E.fundos.map(({ _im, ...f }) => ({ ...f, img: !!_im })) });
     } else Object.assign(rec, { recorte: false, cutBlob: null, fundos: null });
     if (E.imageBlob) Object.assign(rec, { imageBlob: E.imageBlob, thumbBlob: E.thumbBlob, imgVer: E.ver });
     await Store.put(rec); drafts.set(s.key, rec); E.dirty = false; E.origem = 'rascunho'; contarPendentes();
@@ -493,7 +587,7 @@
     if (mudouLista) {
       const ent = (c, d) => {
         const e = { ...c, nome: d.nome, tipo: d.tipo, zona: d.zona || c.zona, ref: d.ref ?? c.ref, dobra: d.dobra ?? c.dobra, escuro: d.escuro ?? c.escuro, v: d.pendente === false ? (d.v || c.v) : V };
-        if (d.recorte === true) { e.recorte = true; e.fundos = (d.fundos || []).map((f) => ({ id: f.id, nome: f.nome, ...(f.transparente ? { transparente: true } : { cor: f.cor, img: !!f.img, escala: f.escala || 1, px: f.px || 0, py: f.py || 0, desfoque: f.desfoque }), sombra: f.sombra })); }
+        if (d.recorte === true) { e.recorte = true; e.fundos = (d.fundos || []).map((f) => ({ id: f.id, nome: f.nome, ...(f.transparente ? { transparente: true } : { cor: f.cor, img: !!f.img, ...(f.bw ? { bx: f.bx, by: f.by, bw: f.bw } : { escala: f.escala || 1, px: f.px || 0, py: f.py || 0 }), desfoque: f.desfoque }), sombra: f.sombra })); }
         else if (d.recorte === false) { delete e.recorte; delete e.fundos; }
         return e;
       };
@@ -604,15 +698,27 @@
       const pd = pg.getImageData(0, 0, pc.width, pc.height).data; let tr = 0; for (let i = 3; i < pd.length; i += 4) if (pd[i] < 200) tr++;
       const recorte = tr / (pd.length / 4) > .03;
       const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
-      if (recorte) {                                           // inteiro, centralizado, com 3% de respiro, encostado embaixo se for pessoa/produto cortado
-        const k = Math.min(S * .94 / iw, S * .94 / ih), w = iw * k, h = ih * k; g.drawImage(img, (S - w) / 2, S - h - S * .03, w, h);
+      let orig = null, origBlob = null, modelo = null;
+      if (recorte) {
+        // original da modelo: só a parte visível (sem margens transparentes), até 2508 px; depois é encaixada no quadro
+        const fc = document.createElement('canvas'); fc.width = iw; fc.height = ih; const fg = fc.getContext('2d', { willReadFrequently: true }); fg.drawImage(img, 0, 0);
+        const fd = fg.getImageData(0, 0, iw, ih).data; let x0 = iw, y0 = ih, x1 = -1, y1 = -1;
+        for (let y = 0; y < ih; y++) for (let x = 0; x < iw; x++) if (fd[(y * iw + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < x0) { x0 = 0; y0 = 0; x1 = iw - 1; y1 = ih - 1; }
+        const cw = x1 - x0 + 1, ch = y1 - y0 + 1, q = Math.min(1, 2508 / Math.max(cw, ch));
+        orig = document.createElement('canvas'); orig.width = Math.round(cw * q); orig.height = Math.round(ch * q);
+        const og = orig.getContext('2d'); og.imageSmoothingQuality = 'high'; og.drawImage(fc, x0, y0, cw, ch, 0, 0, orig.width, orig.height);
+        origBlob = await canvasBlob(orig, 'image/png');
+        const k = Math.min(S * .94 / orig.width, S * .94 / orig.height), w = orig.width * k, h = orig.height * k;
+        modelo = { x: Math.round((S - w) / 2), y: Math.round(S - h - S * .03), w: Math.round(w) };
+        g.drawImage(orig, modelo.x, modelo.y, modelo.w, modelo.w * orig.height / orig.width);
       } else { const m = Math.min(iw, ih); g.drawImage(img, (iw - m) / 2, (ih - m) / 2, m, m, 0, 0, S, S); }
       const ver = 'v' + Date.now(), cutBlob = recorte ? await canvasBlob(c, 'image/png') : null;
       const imageBlob = recorte ? null : await canvasBlob(c, 'image/webp', .92);
       let thumbBlob = null; if (!recorte) { const t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(c, 0, 0, 360, 360); thumbBlob = await canvasBlob(t, 'image/webp', .85); }
       if (modo === 'novo') {
         const id = nextId(), key = 'n:' + id, rec = { key, kind: 'g', id, isNew: true, pendente: true, tipo, nome: `${IA.PRODUTOS[tipo].nome} · Cenário ${p2(id)}`, imgVer: ver, manPts: [] };
-        if (recorte) Object.assign(rec, { recorte: true, cutBlob, fundos: [fundoPadrao(1)] }); else Object.assign(rec, { imageBlob, thumbBlob });
+        if (recorte) Object.assign(rec, { recorte: true, cutBlob, cutOrigBlob: origBlob, modelo, fundos: [fundoPadrao(1)] }); else Object.assign(rec, { imageBlob, thumbBlob });
         if (recorte) { const t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.fillStyle = '#d9d2cb'; tg.fillRect(0, 0, 360, 360); tg.drawImage(c, 0, 0, 360, 360); rec.thumbBlob = await canvasBlob(t, 'image/webp', .85); }
         await Store.put(rec); drafts.set(key, rec); renderList(); await abrir(key);
         E.dirty = true; $('btnSalvar').disabled = false;
@@ -621,8 +727,8 @@
         const W = E.W, H = E.H, nc = document.createElement('canvas'); nc.width = W; nc.height = H; const ng = nc.getContext('2d', { willReadFrequently: true }); ng.drawImage(c, 0, 0, W, H);
         Object.assign(E, { img: document.createElement('canvas'), ver, zona: null, auto: null, sam: null, fab: null, autoPts: [], manPts: [], sugs: [], recorte: null, fundos: null, imageBlob, thumbBlob });
         E.img.width = W; E.img.height = H;
-        if (recorte) prepararRecorte(nc, cutBlob, [fundoPadrao(1)]);
-        else { E.img.getContext('2d', { willReadFrequently: true }).drawImage(nc, 0, 0); E.D = E.img.getContext('2d').getImageData(0, 0, W, H).data; }
+        if (recorte) { Object.assign(E, { cutOrig: orig, cutOrigBlob: origBlob, modelo, cutMudou: false }); prepararRecorte(nc, cutBlob, [fundoPadrao(1)]); }
+        else { Object.assign(E, { cutOrig: null, cutOrigBlob: null, modelo: null }); E.img.getContext('2d', { willReadFrequently: true }).drawImage(nc, 0, 0); E.D = E.img.getContext('2d').getImageData(0, 0, W, H).data; }
         E.dirty = true; E.addL = new Uint8Array(W * H); E.delL = new Uint8Array(W * H); corCache = null; compor(); push(); painel(); render(); prepararIA();
       }
       E.autoQuandoPronto = true; busy(false);
