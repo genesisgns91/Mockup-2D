@@ -58,6 +58,15 @@ const MaskOps = (() => {
     return [b.x0 + (k % w) - 1, b.y0 + ((k / w) | 0) - 1, d[k]];
   }
 
+  /* soma numa janela (2r+1)² de um array RGBA intercalado (separável) */
+  function sum4(A, W, H, r) {
+    const T = new Float32Array(A.length), O = new Float32Array(A.length);
+    for (let y = 0; y < H; y++) { const o = y * W * 4; for (let c = 0; c < 4; c++) { let s = 0; for (let x = 0; x <= r && x < W; x++) s += A[o + x * 4 + c];
+      for (let x = 0; x < W; x++) { T[o + x * 4 + c] = s; const a = x + r + 1, b = x - r; if (a < W) s += A[o + a * 4 + c]; if (b >= 0) s -= A[o + b * 4 + c]; } } }
+    for (let x = 0; x < W; x++) for (let c = 0; c < 4; c++) { let s = 0; for (let y = 0; y <= r && y < H; y++) s += T[(y * W + x) * 4 + c];
+      for (let y = 0; y < H; y++) { O[(y * W + x) * 4 + c] = s; const a = y + r + 1, b = y - r; if (a < H) s += T[(a * W + x) * 4 + c]; if (b >= 0) s -= T[(b * W + x) * 4 + c]; } }
+    return O;
+  }
   /* ---------- filtros ---------- */
   function box(a, W, H, r) {                     // média móvel separável (bordas replicadas)
     if (r < 1) return Float32Array.from(a);
@@ -128,15 +137,42 @@ const MaskOps = (() => {
       }
       if (!add.length) break; for (const i of add) M[i] = 1;
     }
-    // 4) borda suave guiada pela foto (cinza), presa ao núcleo e limitada a poucos px fora
+    // 3b) contorno sem degraus: a IA entrega a máscara em baixa resolução (degraus de ~4 px); suaviza a linha do contorno
+    { const sm1 = box(box(Float32Array.from(M), W, H, 2), W, H, 2); for (let i = 0; i < N; i++) M[i] = sm1[i] > .5 ? 1 : 0; }
+    // 4) acabamento da borda (matting): em cada pixel da faixa da borda, a cor é uma mistura do tecido (vizinhos de
+    //    dentro) com o que está atrás (vizinhos de fora). A fração de tecido = cobertura real do pixel → borda limpa,
+    //    sem serrilhado nem filete. Onde tecido e fundo têm cor parecida, usa o filtro guiado (contorno da foto).
     const I = new Float32Array(N), p = new Float32Array(N);
     for (let i = 0; i < N; i++) { I[i] = (.2126 * D[i * 4] + .7152 * D[i * 4 + 1] + .0722 * D[i * 4 + 2]) / 255; p[i] = M[i]; }
-    const q = guided(I, p, W, H, Math.max(1, suav), 6e-4), core = erode(M, W, H, 2), halo = dilate(M, W, H, 2 + suav * .5), A = new Uint8Array(N);
+    const q = guided(I, p, W, H, Math.max(1, suav), 6e-4);
+    const rb = 1 + Math.round(suav * .7), inner = erode(M, W, H, rb), outer = dilate(M, W, H, rb), A = new Float32Array(N);
+    const Sin = new Float32Array(N * 4), Sout = new Float32Array(N * 4);
     for (let i = 0; i < N; i++) {
-      let a = core[i] ? 1 : !halo[i] ? 0 : Math.min(1, Math.max(0, (q[i] - .5) * 1.5 + .5));
-      A[i] = Math.round(a * 255);
+      const j = i * 4;
+      if (inner[i]) { Sin[j] = D[j]; Sin[j + 1] = D[j + 1]; Sin[j + 2] = D[j + 2]; Sin[j + 3] = 1; }
+      else if (!outer[i]) { Sout[j] = D[j]; Sout[j + 1] = D[j + 1]; Sout[j + 2] = D[j + 2]; Sout[j + 3] = 1; }
     }
-    return { alpha: A, bin: M };
+    const R = rb + 5, Fi = sum4(Sin, W, H, R), Bo = sum4(Sout, W, H, R), dOut = dist(M, W, H);
+    // onde produto e fundo quase não se distinguem (ex.: camiseta branca contra céu claro), a borda é estendida ~1,5 px:
+    // um filete claro sobrando aparece muito mais que 1 px de cor a mais sobre um fundo claro
+    const baixa = (i, qg) => Math.max(qg, M[i] ? 1 : Math.min(1, Math.max(0, 1 - (dOut[i] - .5) / 2)));
+    for (let i = 0; i < N; i++) {
+      if (inner[i]) { A[i] = 1; continue; }
+      if (!outer[i]) { A[i] = 0; continue; }
+      const j = i * 4, qg = Math.min(1, Math.max(0, (q[i] - .5) * 1.5 + .5));
+      if (Fi[j + 3] < .5 || Bo[j + 3] < .5) { A[i] = baixa(i, qg); continue; }
+      const fr = Fi[j] / Fi[j + 3], fg = Fi[j + 1] / Fi[j + 3], fb = Fi[j + 2] / Fi[j + 3], br = Bo[j] / Bo[j + 3], bg = Bo[j + 1] / Bo[j + 3], bb = Bo[j + 2] / Bo[j + 3];
+      const dr = fr - br, dg = fg - bg, db = fb - bb, den = dr * dr + dg * dg + db * db;
+      if (den < 900) { A[i] = baixa(i, qg); continue; }        // pouco contraste
+      const a = ((D[j] - br) * dr + (D[j + 1] - bg) * dg + (D[j + 2] - bb) * db) / den;
+      const am = Math.min(1, Math.max(0, a)), w = Math.min(1, (den - 900) / 2700);   // mistura suave entre os dois métodos
+      A[i] = am * w + baixa(i, qg) * (1 - w);
+    }
+    // limpeza fina só na faixa: tira o pontilhado sem arredondar o contorno
+    const As = box(A, W, H, 1), out = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { const v = inner[i] || !outer[i] ? A[i] : A[i] * .5 + As[i] * .5; out[i] = Math.round(Math.min(1, Math.max(0, v)) * 255); }
+    const A8 = out;
+    return { alpha: A8, bin: M };
   }
 
   /* relatório de qualidade + mapa de dúvidas (onde a IA pode ter errado) */

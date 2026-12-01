@@ -32,7 +32,7 @@ function boxSum4(A,W,H,r){
 }
 /* D: RGBA (modificado no lugar) · M: máscara 0-255 por pixel · retorna a razão de luminância nova/antiga */
 function recolor(D,M,n,hex,o={}){
-  const gloss=o.gloss??.1,sheen=o.sheen??.06,hi=o.hi||[1.35,1.7],satG=o.sat||[.07,.2];
+  const gloss=o.gloss??.1,sheen=o.sheen??.06,hi=o.hi||[1.35,1.7],satG=o.sat||[.07,.2],tom=o.tom??.5,contraste=o.contraste||0;
   const T=rgb(hex),Tl=T.map(v=>lin[v]),Tlum=.2126*Tl[0]+.7152*Tl[1]+.0722*Tl[2];
   /* 1) branco de referência: média dos pixels mais claros (percentis 80–97) dentro da máscara */
   const idx=[];for(let i=0;i<n;i+=5)if(M[i]>200)idx.push(i);
@@ -45,15 +45,18 @@ function recolor(D,M,n,hex,o={}){
   const Fl=.2126*F[0]+.7152*F[1]+.0722*F[2],Fr=lin[Math.round(F[0])],Fg=lin[Math.round(F[1])],Fb=lin[Math.round(F[2])],FL=.2126*Fr+.7152*Fg+.0722*Fb;
   const satF=(Math.max(...F)-Math.min(...F))/(Math.max(...F)+1);
   /* 2) cor-alvo com um piso de luz ambiente (nenhum tecido real é 0% refletivo) */
-  const Cl=Tl.map(v=>v*.97+.009),dark=1-Math.min(1,Tlum*5);
+  // piso de luz ambiente: com "contraste" (tecido) ele é menor, para o escuro não virar uma camada lavada e chapada
+  const Cl=Tl.map(v=>contraste?v*.96+.004:v*.97+.009),dark=1-Math.min(1,Tlum*5);
   const prot=(r,g,b)=>{const L=.2126*r+.7152*g+.0722*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=(mx-mn)/(mx+1),Lf=L/Fl;
     // proteção: pele, cabelo, jeans, céu e reflexos estourados não são tecido branco
     return (1-sm(satF+satG[0],satF+satG[1],sat))*sm(.1,.28,Lf)*(1-sm(hi[0],hi[1],Lf));};
   const out=[0,0,0];
   const novo=(rl,gl,bl)=>{                                                     // cor nova de um pixel de tecido (luz linear)
     let Lr=(.2126*rl+.7152*gl+.0722*bl)/FL;if(Lr>1.7)Lr=1.7;
-    const sr=Lr+(rl/Fr-Lr)*.5,sg=Lr+(gl/Fg-Lr)*.5,sb=Lr+(bl/Fb-Lr)*.5;        // mantém metade do tom da luz da cena
-    const spec=gloss*sm(.97,1.13,Lr)*(1-.55*Tlum)+dark*sheen*Lr*Lr*Lr;       // brilho do esmalte / "sheen" do tecido escuro
+    // tecido escuro real mostra as dobras com mais profundidade do que a foto do branco: aprofunda as sombras
+    const k=Lr<1&&contraste?Math.pow(Lr,1+contraste*dark)/Lr:1;
+    const sr=(Lr+(rl/Fr-Lr)*tom)*k,sg=(Lr+(gl/Fg-Lr)*tom)*k,sb=(Lr+(bl/Fb-Lr)*tom)*k;   // parte do tom da luz da cena
+    const spec=gloss*sm(.97,1.13,Lr)*(1-.55*Tlum)+dark*sheen*(contraste?sm(.9,1.25,Lr):Lr*Lr*Lr);   // brilho do esmalte / "sheen" do tecido escuro
     out[0]=toS(Cl[0]*sr+spec);out[1]=toS(Cl[1]*sg+spec);out[2]=toS(Cl[2]*sb+spec);return out;};
   /* 3) borda: o pixel da borda é uma MISTURA de tecido e fundo (pixel = a·tecido + (1−a)·fundo). Recolorir a mistura
         deixava um filete claro em volta do produto. Aqui o tecido daquele ponto é estimado pelos vizinhos de dentro e só a

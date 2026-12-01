@@ -3,7 +3,7 @@
 (() => {
   const $ = (id) => document.getElementById(id), C = window.ADMIN_CONFIG, p2 = (n) => String(n).padStart(2, '0'), O = MaskOps;
   const TIPOS = { masculina: 'Camiseta masculina', feminina: 'Camiseta feminina', ecobag: 'Ecobag', dupla: 'Dupla', caneca: 'Caneca' };
-  const OPT_G = { gloss: .1, sheen: .022, hi: [1.55, 2.0] }, OPT_C = { gloss: .9, sheen: .045, hi: [1.9, 2.6], sat: [.3, .55] };
+  const OPT_G = { gloss: .02, sheen: .03, hi: [1.55, 2.0], tom: .2, contraste: .6 }, OPT_C = { gloss: .9, sheen: .045, hi: [1.9, 2.6], sat: [.3, .55] };
   function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; $('toasts').appendChild(t); setTimeout(() => t.remove(), err ? 5200 : 2600); }
   const loadImg = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Não abriu ' + src)); i.src = src; });
   const blobURL = new Map(); const urlOf = (k, b) => { if (!b) return null; const o = blobURL.get(k); if (o && o.b === b) return o.u; if (o) URL.revokeObjectURL(o.u); const u = URL.createObjectURL(b); blobURL.set(k, { b, u }); return u; };
@@ -114,7 +114,8 @@
   /* ================= imagem recortada (fundo transparente) + fundos ================= */
   /* O recorte (produto sem fundo) é a imagem de trabalho: a máscara nunca passa da borda dele.
      O cenário pode ter VÁRIOS fundos; no site o cliente escolhe qual usar. O 1º é o principal (miniatura). */
-  const fundoPadrao = (n) => ({ id: 'f' + n, nome: 'Fundo ' + n, cor: '#d9d2cb', desfoque: 0, sombra: .5, img: false });
+  /* padrão: SEM fundo (transparente). Fundo é opcional; cada um que você criar vira uma opção para o cliente. */
+  const fundoPadrao = (n, sem = true) => ({ id: 'f' + n, nome: sem ? 'Sem fundo' : 'Fundo ' + n, transparente: sem, cor: '#d9d2cb', desfoque: 0, sombra: sem ? 0 : .5, img: false, escala: 1, px: 0, py: 0 });
   function prepararRecorte(cut, cutBlob, fundos) {
     const W = cut.width, H = cut.height, g = cut.getContext('2d', { willReadFrequently: true }), d = g.getImageData(0, 0, W, H).data, A = new Uint8Array(W * H), bin = new Uint8Array(W * H);
     for (let i = 0; i < W * H; i++) { A[i] = d[i * 4 + 3]; bin[i] = A[i] > 127 ? 1 : 0; }
@@ -134,7 +135,10 @@
   function painelFundo() {
     const on = !!E.recorte; $('cardFundo').hidden = !on; if (!on) return;
     const f = E.fundos[E.fi];
-    $('fundosLista').innerHTML = E.fundos.map((x, i) => `<button type="button" class="ft${i === E.fi ? ' on' : ''}" data-i="${i}" title="${x.nome}" style="${x._im ? `background-image:url(${x._im.src})` : `background:${x.cor}`}">${i === 0 ? '<i>principal</i>' : ''}</button>`).join('') + '<button type="button" class="ft add" id="fundoAdd" title="Adicionar outro fundo">＋</button>';
+    $('fundosLista').innerHTML = E.fundos.map((x, i) => `<button type="button" class="ft${i === E.fi ? ' on' : ''}" data-i="${i}" title="${x.nome}" style="${x.transparente ? '' : x._im ? `background-image:url(${x._im.src})` : `background:${x.cor}`}"${x.transparente ? ' data-t="1"' : ''}>${i === 0 ? '<i>principal</i>' : ''}</button>`).join('') + '<button type="button" class="ft add" id="fundoAdd" title="Adicionar outro fundo">＋</button>';
+    $('bgSem').checked = !!f.transparente; $('bgOpcoes').hidden = !!f.transparente; $('bgPos').hidden = !f._im || !!f.transparente;
+    $('bgEsc').value = Math.round((f.escala || 1) * 100); $('bgEscV').textContent = Math.round((f.escala || 1) * 100) + '%';
+    $('bgPx').value = Math.round((f.px || 0) * 100); $('bgPy').value = Math.round((f.py || 0) * 100);
     $('bgNome').value = f.nome; $('bgCor').value = f.cor || '#d9d2cb'; $('bgDesf').value = f.desfoque; $('bgDesfV').textContent = f.desfoque + ' px'; $('bgSombra').value = Math.round(f.sombra * 100); $('bgSombraV').textContent = Math.round(f.sombra * 100) + '%';
     $('bgTirar').disabled = !f._im; $('bgDel').disabled = E.fundos.length < 2; $('bgPrinc').disabled = E.fi === 0;
   }
@@ -142,17 +146,22 @@
   const fa = () => E.fundos[E.fi];
   $('fundosLista').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'fundoAdd') { const n = 1 + Math.max(0, ...E.fundos.map((x) => +String(x.id).replace(/\D/g, '') || 0)); E.fundos.push(fundoPadrao(n)); E.fi = E.fundos.length - 1; mudouFundo(); return; }
+    if (b.id === 'fundoAdd') { const n = 1 + Math.max(0, ...E.fundos.map((x) => +String(x.id).replace(/\D/g, '') || 0)); E.fundos.push(fundoPadrao(n, false)); E.fi = E.fundos.length - 1; mudouFundo(); return; }
     E.fi = +b.dataset.i; compositar(); painelFundo();
   };
   $('bgNome').oninput = (e) => { fa().nome = e.target.value; E.dirty = true; $('btnSalvar').disabled = false; };
-  $('bgCor').oninput = (e) => { Object.assign(fa(), { cor: e.target.value, img: false, _im: null, bgBlob: null }); mudouFundo(); };
+  $('bgCor').oninput = (e) => { Object.assign(fa(), { cor: e.target.value, img: false, _im: null, bgBlob: null, transparente: false }); mudouFundo(); };
+  $('bgSem').onchange = (e) => { const f = fa(); f.transparente = e.target.checked; if (f.transparente) { f.sombra = 0; if (/^Fundo \d+$/.test(f.nome)) f.nome = 'Sem fundo'; } else if (f.nome === 'Sem fundo') f.nome = 'Fundo ' + String(f.id).replace(/\D/g, ''); mudouFundo(); };
+  $('bgEsc').oninput = (e) => { fa().escala = e.target.value / 100; mudouFundo(); };
+  $('bgPx').oninput = (e) => { fa().px = e.target.value / 100; mudouFundo(); };
+  $('bgPy').oninput = (e) => { fa().py = e.target.value / 100; mudouFundo(); };
+  $('bgCentro').onclick = () => { Object.assign(fa(), { escala: 1, px: 0, py: 0 }); mudouFundo(); };
   $('bgDesf').oninput = (e) => { fa().desfoque = +e.target.value; mudouFundo(); };
   $('bgSombra').oninput = (e) => { fa().sombra = e.target.value / 100; mudouFundo(); };
   $('bgTirar').onclick = () => { Object.assign(fa(), { img: false, _im: null, bgBlob: null }); mudouFundo(); };
   $('bgDel').onclick = () => { if (E.fundos.length < 2) return; E.fundos.splice(E.fi, 1); E.fi = Math.max(0, E.fi - 1); mudouFundo(); };
   $('bgPrinc').onclick = () => { const [f] = E.fundos.splice(E.fi, 1); E.fundos.unshift(f); E.fi = 0; mudouFundo(); };
-  async function usarFundo(blob) { const im = await loadImg(URL.createObjectURL(blob)); Object.assign(fa(), { _im: im, bgBlob: blob, img: true }); mudouFundo(); toast('Fundo aplicado ✓'); }
+  async function usarFundo(blob) { const im = await loadImg(URL.createObjectURL(blob)); const f = fa(); Object.assign(f, { _im: im, bgBlob: blob, img: true, transparente: false, escala: 1, px: 0, py: 0 }); if (f.nome === 'Sem fundo') f.nome = 'Fundo ' + String(f.id).replace(/\D/g, ''); if (!f.sombra) f.sombra = .5; mudouFundo(); toast('Fundo aplicado ✓'); }
   $('bgFile').onchange = (e) => { const f = e.target.files[0]; if (f) usarFundo(f); e.target.value = ''; };
   $('bgGerar').onclick = async () => {
     const ideia = $('bgIdeia').value.trim(); if (!ideia) { toast('Descreva o fundo (ex.: parede de tijolos com plantas).', true); return; }
@@ -271,12 +280,12 @@
     if (view === 'cor') {
       if (!corCache || corCache.cor !== cor || corCache.A !== E.alphaVer) {
         clearTimeout(corT);
-        g.drawImage(E.img, 0, 0);
+        g.clearRect(0, 0, W, H); g.drawImage(E.img, 0, 0);
         corT = setTimeout(() => { const id = new ImageData(new Uint8ClampedArray(D), W, H); Cor.recolor(id.data, A, W * H, cor, { ...(E.sc.kind === 'c' ? OPT_C : OPT_G), W }); corCache = { cor, A: E.alphaVer, id }; if (view === 'cor') { g.putImageData(id, 0, 0); overlay(); } }, 30);
       } else g.putImageData(corCache.id, 0, 0);
       overlay(); return;
     }
-    const id = g.createImageData(W, H), o = id.data;
+    const id = g.createImageData(W, H), o = id.data; g.clearRect(0, 0, W, H);
     if (view === 'orig') g.drawImage(E.img, 0, 0);
     else if (view === 'mask') { for (let i = 0; i < W * H; i++) { const j = i * 4; o[j] = o[j + 1] = o[j + 2] = A[i]; o[j + 3] = 255; } g.putImageData(id, 0, 0); }
     else if (view === 'duv') {
@@ -286,12 +295,12 @@
         const j = i * 4, a = A[i] / 255; let r = D[j] * .55, gg = D[j + 1] * .55, b = D[j + 2] * .55;
         r += a * 40; b += a * 70;
         if (dv[i] === 1) { r = 255; gg = 196; b = 0; } else if (dv[i] === 2) { r = 235; gg = 40; b = 60; }
-        o[j] = r; o[j + 1] = gg; o[j + 2] = b; o[j + 3] = 255;
+        o[j] = r; o[j + 1] = gg; o[j + 2] = b; o[j + 3] = Math.max(D[j + 3], dv[i] ? 255 : 0);
       }
       g.putImageData(id, 0, 0);
     } else {                                                   // máscara sobre a foto: magenta translúcido + contorno
       for (let i = 0; i < W * H; i++) {
-        const j = i * 4, a = A[i] / 255 * .5; o[j] = D[j] * (1 - a) + 236 * a; o[j + 1] = D[j + 1] * (1 - a) + 30 * a; o[j + 2] = D[j + 2] * (1 - a) + 160 * a; o[j + 3] = 255;
+        const j = i * 4, a = A[i] / 255 * .5; o[j] = D[j] * (1 - a) + 236 * a; o[j + 1] = D[j + 1] * (1 - a) + 30 * a; o[j + 2] = D[j + 2] * (1 - a) + 160 * a; o[j + 3] = Math.max(D[j + 3], A[i]);
         const x = i % W; if (x > 0 && x < W - 1 && i > W && i < W * H - W) { const c = A[i] > 127, n = (A[i - 1] > 127) !== c || (A[i + 1] > 127) !== c || (A[i - W] > 127) !== c || (A[i + W] > 127) !== c; if (n) { o[j] = 255; o[j + 1] = 40; o[j + 2] = 150; } }
       }
       g.putImageData(id, 0, 0);
@@ -484,7 +493,7 @@
     if (mudouLista) {
       const ent = (c, d) => {
         const e = { ...c, nome: d.nome, tipo: d.tipo, zona: d.zona || c.zona, ref: d.ref ?? c.ref, dobra: d.dobra ?? c.dobra, escuro: d.escuro ?? c.escuro, v: d.pendente === false ? (d.v || c.v) : V };
-        if (d.recorte === true) { e.recorte = true; e.fundos = (d.fundos || []).map((f) => ({ id: f.id, nome: f.nome, cor: f.cor, desfoque: f.desfoque, sombra: f.sombra, img: !!f.img })); }
+        if (d.recorte === true) { e.recorte = true; e.fundos = (d.fundos || []).map((f) => ({ id: f.id, nome: f.nome, ...(f.transparente ? { transparente: true } : { cor: f.cor, img: !!f.img, escala: f.escala || 1, px: f.px || 0, py: f.py || 0, desfoque: f.desfoque }), sombra: f.sombra })); }
         else if (d.recorte === false) { delete e.recorte; delete e.fundos; }
         return e;
       };

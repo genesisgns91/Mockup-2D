@@ -58,7 +58,8 @@ Endereço: https://genesisgns91.github.io/Mockup-2D/admin/
   ou enviar uma foto (de qualquer IA). A foto vira quadrado 1254x1254 e a máscara é criada sozinha.
 - Imagem com FUNDO TRANSPARENTE (PNG/WebP recortado): vira um cenário RECORTADO. A máscara fica presa à borda do
   recorte e o painel "Fundos do cenário" permite criar vários fundos (cor lisa, imagem enviada ou gerada pela IA,
-  com desfoque e sombra). No site, o cliente escolhe o fundo em "Fundo do cenário" (aparece quando há 2 ou mais).
+  com tamanho, posição, desfoque e sombra). O padrão é "Sem fundo" (transparente): no site aparece xadrez e o PNG
+  baixado sai sem fundo. No site, o cliente escolhe o fundo em "Fundo do cenário" (aparece quando há 2 ou mais).
   Arquivos: assets/recortes/cena-XX.png (produto sem fundo) e assets/fundos/cena-XX-fN.webp (cada fundo);
   assets/cena-XX.webp continua sendo a foto com o fundo principal (miniatura e compatibilidade).
 - Salvar guarda o cenário como rascunho NESTE navegador (selo "● não publicado").
@@ -74,7 +75,9 @@ Endereço: https://genesisgns91.github.io/Mockup-2D/admin/
 - Atalhos: P ponto +, N ponto −, B pincel incluir, E pincel tirar, R área, H mover (ou segure Espaço),
   1–5 trocam a vista, 0 ajusta o zoom, Ctrl+Z / Ctrl+Shift+Z, Ctrl+S salva.
 
-RECOLORAÇÃO (js/cor.js) — borda sem halo
+RECOLORAÇÃO (js/cor.js) — borda sem halo, cores fiéis
+- Camisetas/ecobags usam "contraste" de tecido: cores escuras ficam realmente escuras e as dobras ganham profundidade
+  (antes o escuro ficava lavado). A máscara nova faz o acabamento da borda por matting (cobertura real de cada pixel).
 - Nos pixels da borda (máscara parcial) a cor nova é aplicada só na parcela de tecido do pixel, estimada pelos
   vizinhos de dentro. Acabou o filete claro em volta do produto, inclusive com as máscaras antigas.
 

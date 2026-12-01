@@ -10,16 +10,20 @@ const Fundo = (() => {
     const g = c.getContext('2d'); g.drawImage(cut, 0, 0, W, H); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     sil.set(cut, c); return c;
   }
-  /* f: {cor, desfoque (px em 1254), sombra (0..1)}; bg: imagem do fundo ou null (usa a cor) */
+  /* f: {transparente, cor, img, escala (1 = cobre o quadro), px/py (-1..1: posição do fundo), desfoque (px em 1254), sombra (0..1)}
+     bg: imagem do fundo ou null. Sem fundo (transparente): só o recorte (e a sombra, se houver). */
   function compor(g, W, H, cut, bg, f = {}) {
     const k = W / 1254, desf = (f.desfoque || 0) * k, sombra = f.sombra == null ? .5 : f.sombra;
     g.save(); g.clearRect(0, 0, W, H);
-    g.fillStyle = f.cor || '#d9d2cb'; g.fillRect(0, 0, W, H);
-    if (bg) {                                                  // cobre o quadro (corte central)
-      const iw = bg.naturalWidth || bg.width, ih = bg.naturalHeight || bg.height, s = Math.max(W / iw, H / ih), pad = desf * 2;
-      if (desf > .3) g.filter = `blur(${desf}px)`;
-      g.drawImage(bg, (W - iw * s) / 2 - pad, (H - ih * s) / 2 - pad, iw * s + pad * 2, ih * s + pad * 2);
-      g.filter = 'none';
+    if (!f.transparente) {
+      g.fillStyle = f.cor || '#d9d2cb'; g.fillRect(0, 0, W, H);
+      if (bg) {
+        const iw = bg.naturalWidth || bg.width, ih = bg.naturalHeight || bg.height, s = Math.max(W / iw, H / ih) * Math.max(1, f.escala || 1);
+        const w = iw * s, h = ih * s, x = (W - w) / 2 + (f.px || 0) * (w - W) / 2, y = (H - h) / 2 + (f.py || 0) * (h - H) / 2, pad = desf * 2;
+        if (desf > .3) g.filter = `blur(${desf}px)`;
+        g.drawImage(bg, x - pad, y - pad, w + pad * 2, h + pad * 2);
+        g.filter = 'none';
+      }
     }
     if (sombra > 0) {                                          // sombra difusa + sombra de contato: tira o aspecto de "colado"
       const sl = silhueta(cut, W, H);

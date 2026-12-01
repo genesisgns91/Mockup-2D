@@ -142,3 +142,4 @@ button{cursor:pointer}
 .ft.on{box-shadow:0 0 0 2.5px var(--pink)}
 .ft i{position:absolute;left:2px;right:2px;bottom:2px;font:600 9px/1.4 inherit;font-style:normal;background:#fffd;border-radius:5px;color:var(--ink)}
 .ft.add{background:var(--soft);font-size:20px;color:var(--muted);box-shadow:0 0 0 1px dashed var(--line);border:2px dashed #dcc9d9}
+.ft[data-t]{background:repeating-conic-gradient(#e6dfe4 0 25%,#fff 0 50%) 0 0/12px 12px}
