@@ -6,6 +6,8 @@ const Garment=(()=>{
 const W0=1254,RAD=Math.PI/180,cv=$('preview'),g0=cv.getContext('2d',{alpha:false}),ov=$('interaction'),ox=ov.getContext('2d');
 const p2=n=>String(n).padStart(2,'0'),clampv=(v,a,b)=>Math.max(a,Math.min(b,v));
 const SC=CENARIOS.map(c=>({...c,src:`assets/cena-${p2(c.id)}.webp`,thumb:`assets/thumbs/cena-${p2(c.id)}.webp`}));
+/* cenário recortado (produto sem fundo + vários fundos que o cliente escolhe): arquivos em assets/recortes e assets/fundos */
+const vq=s=>s.v?'?v='+s.v:'',fundoSel=JSON.parse(localStorage.getItem('almatie.fundos')||'{}');
 const P={cx:600,cy:600,w:300,h:300,rot:0,alpha:92,dobra:60,luz:85,modo:'mult',lock:true};
 let cur=SC[0],scene=null,art=null,artBlob=null,artName='',sel=true,drag=null,guides=[],filt='todos',q='',hist=[],hi=-1,raf=0,tok=0;
 const cache=new Map();
@@ -99,8 +101,8 @@ $('reset').onclick=()=>{fit();P.dobra=cur.dobra;syncUI();commit();req()};$('undo
 let tint=null,sceneC=null,refEff=0;
 async function applyTint(){
   sceneC=null;refEff=0;if(!tint||!scene)return true;
-  const mi=await Cor.loadMask('assets/mascaras/cena-'+p2(cur.id)+'.webp');if(!mi)return false;
-  const W=scene.naturalWidth,H=scene.naturalHeight,c=document.createElement('canvas');c.width=W;c.height=H;
+  const mi=await Cor.loadMask('assets/mascaras/cena-'+p2(cur.id)+'.webp'+vq(cur));if(!mi)return false;
+  const W=scene.naturalWidth||scene.width,H=scene.naturalHeight||scene.height,c=document.createElement('canvas');c.width=W;c.height=H;
   const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(scene,0,0);
   const id=x.getImageData(0,0,W,H),M=Cor.maskPixels(mi,W,H,(q,im)=>q.drawImage(im,0,0,W,H));
   const k=Cor.recolor(id.data,M,W*H,tint,{gloss:.1,sheen:.022,hi:[1.55,2.0],W});if(k==null)return false;
@@ -108,14 +110,27 @@ async function applyTint(){
 }
 async function setTint(hex,quiet){tint=hex||null;if(quiet)return true;const ok=await applyTint();if(!ok){tint=null;sceneC=null;refEff=0;}render();return ok;}
 /* ---------- cenários e estampa ---------- */
+/* monta a foto do cenário recortado com o fundo escolhido */
+async function montarRecorte(s){
+ const fs=s.fundos||[],f=fs.find(x=>x.id===fundoSel[s.id])||fs[0]||{};
+ const[cut,bg]=await Promise.all([loadImg(`assets/recortes/cena-${p2(s.id)}.png`+vq(s)),f.img?loadImg(`assets/fundos/cena-${p2(s.id)}-${f.id}.webp`+vq(s)).catch(()=>null):null]);
+ const c=document.createElement('canvas');c.width=cut.naturalWidth;c.height=cut.naturalHeight;Fundo.compor(c.getContext('2d'),c.width,c.height,cut,bg,f);return c}
+function pintarFundos(){
+ const box=$('fundoBox');if(!box)return;const fs=cur.recorte?cur.fundos||[]:[];box.hidden=fs.length<2;if(fs.length<2)return;
+ const sel=fundoSel[cur.id]||fs[0].id;
+ $('fundoSw').innerHTML=fs.map(f=>`<button type="button" data-f="${f.id}" class="${f.id===sel?'on':''}" title="${f.nome||'Fundo'}" aria-label="Fundo: ${f.nome||f.id}" style="${f.img?`background-image:url(assets/fundos/cena-${p2(cur.id)}-${f.id}.webp${vq(cur)})`:`background:${f.cor||'#ddd'}`}"></button>`).join('');
+}
+async function setFundo(fid){if(!cur.recorte)return;fundoSel[cur.id]=fid;try{localStorage.setItem('almatie.fundos',JSON.stringify(fundoSel))}catch(e){}
+ const t=++tok;const c=await montarRecorte(cur);if(t!==tok)return;scene=c;await applyTint();if(t!==tok)return;pintarFundos();render()}
+if($('fundoSw'))$('fundoSw').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(b)setFundo(b.dataset.f)});
 async function load(id){const s=SC.find(x=>x.id==id);if(!s)return false;const t=++tok;cur=s;
- try{const img=await loadImg(s.src);if(t!==tok)return false;scene=img;await applyTint();if(t!==tok)return false;fit();P.dobra=s.dobra;syncUI();commit();render();
-  const i=SC.indexOf(s);(window.requestIdleCallback||setTimeout)(()=>[1,-1].forEach(d=>SC[i+d]&&loadImg(SC[i+d].src).catch(()=>0)));return true}
+ try{const img=s.recorte?await montarRecorte(s):await loadImg(s.src);if(t!==tok)return false;scene=img;pintarFundos();await applyTint();if(t!==tok)return false;fit();P.dobra=s.dobra;syncUI();commit();render();
+  const i=SC.indexOf(s);(window.requestIdleCallback||setTimeout)(()=>[1,-1].forEach(d=>SC[i+d]&&!SC[i+d].recorte&&loadImg(SC[i+d].src).catch(()=>0)));return true}
  catch(err){console.error(err);return false}}
 function setArt(img){art=img;sel=true;P.lock=true;fit();syncUI();commit();render()}
 const demo=()=>loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700"><rect width="900" height="700" rx="60" fill="#f7e6ef"/><circle cx="450" cy="350" r="245" fill="#873fa0"/><text x="450" y="330" text-anchor="middle" font-family="Georgia" font-size="105" font-weight="bold" fill="#fff">SUA ARTE</text><text x="450" y="420" text-anchor="middle" font-family="Arial" font-size="42" fill="#fff">Almatiê Art</text></svg>'));
 const size=()=>Math.round(W0*+$('expSize').value);
 function blob(type){const c=document.createElement('canvas');c.width=c.height=size();const g=c.getContext('2d'),only=$('expArt').checked&&type!=='jpg';
  compose(g,c.width,only);return new Promise(r=>c.toBlob(r,type==='jpg'?'image/jpeg':'image/png',.93))}
-return {setTint,load,setArt,demo,blob,size,render,sel:()=>sel,getState:()=>({...P}),setState:o=>{Object.assign(P,o);syncUI();commit();render()}};
+return {setFundo,setTint,load,setArt,demo,blob,size,render,sel:()=>sel,getState:()=>({...P}),setState:o=>{Object.assign(P,o);syncUI();commit();render()}};
 })();

@@ -394,6 +394,8 @@ dialog{border:0;border-radius:18px;padding:0;width:min(760px,94vw);max-height:86
 .csw button{aspect-ratio:1;border-radius:50%;border:2px solid #fff;background:var(--c);box-shadow:0 0 0 1px #d9cddb,0 2px 5px #2920391f;cursor:pointer;padding:0;position:relative;transition:transform .2s var(--ease),box-shadow .2s}
 .csw button:hover{transform:scale(1.14)}
 .csw button.on{box-shadow:0 0 0 2.5px #d8328b,0 2px 6px #d8328b55;transform:scale(1.06)}
+.fsw{grid-template-columns:repeat(4,1fr)}
+.fsw button{border-radius:10px;aspect-ratio:1;background-size:cover;background-position:center}
 .csw button.orig{background:linear-gradient(135deg,#fff 46%,#d33 46%,#d33 54%,#fff 54%)}
 .cpick input{width:30px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
 #colorBox select{width:100%}

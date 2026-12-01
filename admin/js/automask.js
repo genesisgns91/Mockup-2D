@@ -23,7 +23,7 @@ const AutoMask = (() => {
     const N = W * H, Ls = new Float32Array(N), cand = new Uint8Array(N);
     for (let i = 0; i < N; i++) Ls[i] = .2126 * D[i * 4] + .7152 * D[i * 4 + 1] + .0722 * D[i * 4 + 2];
     const s = Float32Array.from(Ls).sort(), p60 = s[Math.floor(N * .6)];
-    for (let i = 0; i < N; i++) { const r = D[i * 4], g = D[i * 4 + 1], b = D[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); cand[i] = Ls[i] >= p60 && (mx - mn) / (mx + 1) < .12 ? 1 : 0; }
+    for (let i = 0; i < N; i++) { const r = D[i * 4], g = D[i * 4 + 1], b = D[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); cand[i] = Ls[i] >= p60 && (mx - mn) / (mx + 1) < .12 && (!hint || !hint.alpha || hint.alpha[i]) ? 1 : 0; }
     const c = O.comps(O.erode(cand, W, H, 3), W, H);
     let best = null, bs = -1;
     for (const st of c.st) {
@@ -72,6 +72,7 @@ const AutoMask = (() => {
 
   /* área onde o produto pode estar (dica do cenário). Fora dela nada é acrescentado sozinho. */
   function allowedArea(W, H, hint) {
+    if (hint && hint.alpha) return O.dilate(hint.alpha, W, H, 2);       // imagem recortada: o produto está dentro do recorte
     if (hint && hint.mugs) {
       const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
       g.fillStyle = '#fff';
@@ -129,9 +130,9 @@ const AutoMask = (() => {
     // os pontos positivos ficam perto da dica (área de impressão / corpo da caneca): nunca na calça, parede ou neve
     let perto = null;
     if (hint && hint.zona) { const [zx, zy, zw, zh] = hint.zona; perto = new Uint8Array(W * H); const x0 = Math.max(0, (zx - zw * .3) * W), x1 = Math.min(W, (zx + zw * 1.3) * W), y0 = Math.max(0, (zy - zh * .25) * H), y1 = Math.min(H, (zy + zh * 1.15) * H); for (let y = y0 | 0; y < y1; y++) for (let x = x0 | 0; x < x1; x++) perto[y * W + x] = 1; }
-    else if (hint && hint.mugs) perto = allowedArea(W, H, hint);
+    else if (hint && (hint.mugs || hint.alpha)) perto = allowedArea(W, H, hint);
     const sp = seedPoints(fab, W, H, ref, produtos, perto);
-    const manual = o.manual || [], allow = allowedArea(W, H, hint), clip = hint && hint.mugs ? allow : null;
+    const manual = o.manual || [], allow = allowedArea(W, H, hint), clip = hint && (hint.mugs || hint.alpha) ? allow : null;
     log('IA delimitando o produto…');
     // duas tentativas (com e sem pontos negativos automáticos): fica a que melhor bate com o tecido
     let best = null;
@@ -196,7 +197,7 @@ const AutoMask = (() => {
 
   /* recálculo rápido com os pontos atuais (auto + manuais), sem novas rodadas automáticas */
   async function rerun(D, W, H, points, fab, o = {}, hint = null) {
-    const M = await segGroups(points, hint && hint.mugs ? allowedArea(W, H, hint) : null);
+    const M = await segGroups(points, hint && (hint.mugs || hint.alpha) ? allowedArea(W, H, hint) : null);
     return { ...O.finish(M, D, W, H, fab, o), sam: M };
   }
   function count(b) { let n = 0; for (let i = 0; i < b.length; i++) n += b[i]; return n; }

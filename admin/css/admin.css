@@ -137,3 +137,8 @@ button{cursor:pointer}
 .steps a{color:var(--purple)}
 .cnt{background:#fff;color:var(--pink);border-radius:999px;font-size:11px;padding:0 6px;min-width:18px}
 .it .st.pub{color:#fff;background:var(--ok)}
+.fundos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.ft{position:relative;aspect-ratio:1;border-radius:9px;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);background-size:cover;background-position:center;padding:0}
+.ft.on{box-shadow:0 0 0 2.5px var(--pink)}
+.ft i{position:absolute;left:2px;right:2px;bottom:2px;font:600 9px/1.4 inherit;font-style:normal;background:#fffd;border-radius:5px;color:var(--ink)}
+.ft.add{background:var(--soft);font-size:20px;color:var(--muted);box-shadow:0 0 0 1px dashed var(--line);border:2px dashed #dcc9d9}

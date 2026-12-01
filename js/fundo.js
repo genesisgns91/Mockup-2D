@@ -1,0 +1,34 @@
+'use strict';
+/* Cenário recortado: produto (PNG com transparência) + fundo escolhido (imagem ou cor), com desfoque e sombra.
+   Usado pelo site (o cliente escolhe o fundo) e pelo admin (mesmo resultado nos dois). */
+const Fundo = (() => {
+  const sil = new WeakMap();                                   // silhueta preta do recorte (para a sombra), em cache
+  function silhueta(cut, W, H) {
+    let c = sil.get(cut);
+    if (c && c.width === W) return c;
+    c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.drawImage(cut, 0, 0, W, H); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    sil.set(cut, c); return c;
+  }
+  /* f: {cor, desfoque (px em 1254), sombra (0..1)}; bg: imagem do fundo ou null (usa a cor) */
+  function compor(g, W, H, cut, bg, f = {}) {
+    const k = W / 1254, desf = (f.desfoque || 0) * k, sombra = f.sombra == null ? .5 : f.sombra;
+    g.save(); g.clearRect(0, 0, W, H);
+    g.fillStyle = f.cor || '#d9d2cb'; g.fillRect(0, 0, W, H);
+    if (bg) {                                                  // cobre o quadro (corte central)
+      const iw = bg.naturalWidth || bg.width, ih = bg.naturalHeight || bg.height, s = Math.max(W / iw, H / ih), pad = desf * 2;
+      if (desf > .3) g.filter = `blur(${desf}px)`;
+      g.drawImage(bg, (W - iw * s) / 2 - pad, (H - ih * s) / 2 - pad, iw * s + pad * 2, ih * s + pad * 2);
+      g.filter = 'none';
+    }
+    if (sombra > 0) {                                          // sombra difusa + sombra de contato: tira o aspecto de "colado"
+      const sl = silhueta(cut, W, H);
+      g.globalAlpha = sombra * .45; g.filter = `blur(${Math.round(H * .018)}px)`; g.drawImage(sl, Math.round(W * .006), Math.round(H * .014));
+      g.globalAlpha = sombra * .35; g.filter = `blur(${Math.max(1, Math.round(H * .004))}px)`; g.drawImage(sl, 0, Math.round(H * .003));
+      g.globalAlpha = 1; g.filter = 'none';
+    }
+    g.drawImage(cut, 0, 0, W, H);
+    g.restore();
+  }
+  return { compor };
+})();

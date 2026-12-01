@@ -11,7 +11,7 @@
   /* ================= catálogo (base do site + rascunhos) ================= */
   const BASE = [
     ...CENARIOS.map((c) => ({ key: 'g:' + c.id, kind: 'g', id: c.id, nome: c.nome, tipo: c.tipo, zona: c.zona, ref: c.ref, dobra: c.dobra, escuro: c.escuro,
-      src: `../assets/cena-${p2(c.id)}.webp`, thumb: `../assets/thumbs/cena-${p2(c.id)}.webp`, mask: `../assets/mascaras/cena-${p2(c.id)}.webp` })),
+      recorte: !!c.recorte, fundos: c.fundos || null, v: c.v || 0, src: `../assets/cena-${p2(c.id)}.webp` + (c.v ? '?v=' + c.v : ''), thumb: `../assets/thumbs/cena-${p2(c.id)}.webp` + (c.v ? '?v=' + c.v : ''), mask: `../assets/mascaras/cena-${p2(c.id)}.webp` + (c.v ? '?v=' + c.v : '') })),
     ...Object.entries(CANECAS_SCENES).map(([k, s]) => ({ key: 'c:' + k, kind: 'c', id: k, nome: s.name, tipo: 'caneca', mugs: s.mugs, tema: (CANECAS_META[k] || {}).theme,
       src: '../' + s.src, thumb: '../' + ((CANECAS_META[k] || {}).thumb || s.src), mask: '../' + s.src.replace('assets/canecas/', 'assets/canecas/mascaras/').replace(/\.\w+$/, '.webp') })),
   ];
@@ -62,11 +62,23 @@
     const s = scene(key); if (!s) return;
     busy(true, 'Abrindo o cenário…');
     try {
-      const img = await imagemDe(s), W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const vq = s.v ? '?v=' + s.v : '';
+      const cut = !s.recorte ? null : s.draft && s.draft.cutBlob ? await loadImg(urlOf('k' + key, s.draft.cutBlob)) : await loadImg(`../assets/recortes/cena-${p2(s.id)}.png${vq}`);
+      const img = cut || await imagemDe(s), W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
       Object.assign(E, { key, sc: s, img: c, W, H, D: g.getImageData(0, 0, W, H).data, fab: null, autoPts: [], manPts: (s.draft && s.draft.manPts) || [], sam: null, auto: null,
         addL: new Uint8Array(W * H), delL: new Uint8Array(W * H), alpha: new Uint8Array(W * H), sugs: [], zona: s.zona ? s.zona.slice() : null, dirty: false, origem: 'nenhuma',
         imageBlob: (s.draft && s.draft.imageBlob) || null, thumbBlob: (s.draft && s.draft.thumbBlob) || null, ver: (s.draft && s.draft.imgVer) || 'orig', samPronto: false, review: null });
+      E.recorte = null; E.fundos = null;
+      if (cut) {
+        const fs = [];
+        for (const f of (s.fundos && s.fundos.length ? s.fundos : [fundoPadrao(1)])) {
+          const src = f.bgBlob ? urlOf('b' + key + f.id, f.bgBlob) : f.img ? `../assets/fundos/cena-${p2(s.id)}-${f.id}.webp${vq}` : null;
+          fs.push({ ...f, _im: src ? await loadImg(src).catch(() => null) : null });
+        }
+        E.img = document.createElement('canvas'); E.img.width = W; E.img.height = H;   // a foto final é outra tela; o recorte fica intacto
+        prepararRecorte(c, (s.draft && s.draft.cutBlob) || null, fs);
+      }
       // máscara existente (rascunho salvo ou a do site)
       let mi = null;
       if (s.draft && s.draft.maskBlob) mi = await loadImg(urlOf('m' + key, s.draft.maskBlob)).catch(() => null);
@@ -90,7 +102,7 @@
       const t0 = Date.now(), tick = setInterval(() => { if (E.key === key && !E.samPronto) status(`IA lendo a foto… ${Math.round((Date.now() - t0) / 1000)} s (só na 1ª vez)`); }, 1000);
       try {
         await Sam.init((p, m) => { if (E.key === key) status(m + ' ' + Math.round(p * 100) + '%'); });
-        await Sam.setImage(E.img, ek);
+        await Sam.setImage(E.recorte ? E.recorte.samSrc : E.img, ek);
         if (E.key === key) { E.samPronto = true; $('btnAuto').disabled = false; status(''); if (E.autoQuandoPronto) { E.autoQuandoPronto = false; auto(); } }
       } catch (e) { if (E.key === key) { status('Falha ao preparar a IA: ' + e.message); toast('IA indisponível: ' + e.message, true); } }
       finally { clearInterval(tick); }
@@ -99,32 +111,94 @@
   async function iaPronta() { if (E.samPronto) return true; busy(true, 'Aguardando a IA terminar de ler a foto…'); await iaFila; busy(false); return E.samPronto; }
   function status(t) { const r = $('report'); if (!t) { mostrarRelatorio(); return; } r.hidden = false; r.innerHTML = `<span class="spin" style="display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:-2px"></span> ${t}`; }
 
+  /* ================= imagem recortada (fundo transparente) + fundos ================= */
+  /* O recorte (produto sem fundo) é a imagem de trabalho: a máscara nunca passa da borda dele.
+     O cenário pode ter VÁRIOS fundos; no site o cliente escolhe qual usar. O 1º é o principal (miniatura). */
+  const fundoPadrao = (n) => ({ id: 'f' + n, nome: 'Fundo ' + n, cor: '#d9d2cb', desfoque: 0, sombra: .5, img: false });
+  function prepararRecorte(cut, cutBlob, fundos) {
+    const W = cut.width, H = cut.height, g = cut.getContext('2d', { willReadFrequently: true }), d = g.getImageData(0, 0, W, H).data, A = new Uint8Array(W * H), bin = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) { A[i] = d[i * 4 + 3]; bin[i] = A[i] > 127 ? 1 : 0; }
+    const sam = document.createElement('canvas'); sam.width = W; sam.height = H; const sg = sam.getContext('2d', { willReadFrequently: true });
+    sg.fillStyle = '#7d7d7d'; sg.fillRect(0, 0, W, H); sg.drawImage(cut, 0, 0);
+    E.recorte = { cut, cutBlob, A, bin, samSrc: sam, D: sg.getImageData(0, 0, W, H).data };
+    E.fundos = fundos && fundos.length ? fundos : [fundoPadrao(1)]; E.fi = 0;
+    compositar();
+  }
+  function compositar() {
+    if (!E.recorte) return;
+    const f = E.fundos[E.fi], W = E.recorte.cut.width, H = E.recorte.cut.height, g = E.img.getContext('2d', { willReadFrequently: true });
+    Fundo.compor(g, W, H, E.recorte.cut, f._im || null, f);
+    E.D = g.getImageData(0, 0, W, H).data; corCache = null;
+    if (E.key) render();
+  }
+  function painelFundo() {
+    const on = !!E.recorte; $('cardFundo').hidden = !on; if (!on) return;
+    const f = E.fundos[E.fi];
+    $('fundosLista').innerHTML = E.fundos.map((x, i) => `<button type="button" class="ft${i === E.fi ? ' on' : ''}" data-i="${i}" title="${x.nome}" style="${x._im ? `background-image:url(${x._im.src})` : `background:${x.cor}`}">${i === 0 ? '<i>principal</i>' : ''}</button>`).join('') + '<button type="button" class="ft add" id="fundoAdd" title="Adicionar outro fundo">＋</button>';
+    $('bgNome').value = f.nome; $('bgCor').value = f.cor || '#d9d2cb'; $('bgDesf').value = f.desfoque; $('bgDesfV').textContent = f.desfoque + ' px'; $('bgSombra').value = Math.round(f.sombra * 100); $('bgSombraV').textContent = Math.round(f.sombra * 100) + '%';
+    $('bgTirar').disabled = !f._im; $('bgDel').disabled = E.fundos.length < 2; $('bgPrinc').disabled = E.fi === 0;
+  }
+  const mudouFundo = () => { E.dirty = true; compositar(); painelFundo(); $('btnSalvar').disabled = false; };
+  const fa = () => E.fundos[E.fi];
+  $('fundosLista').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'fundoAdd') { const n = 1 + Math.max(0, ...E.fundos.map((x) => +String(x.id).replace(/\D/g, '') || 0)); E.fundos.push(fundoPadrao(n)); E.fi = E.fundos.length - 1; mudouFundo(); return; }
+    E.fi = +b.dataset.i; compositar(); painelFundo();
+  };
+  $('bgNome').oninput = (e) => { fa().nome = e.target.value; E.dirty = true; $('btnSalvar').disabled = false; };
+  $('bgCor').oninput = (e) => { Object.assign(fa(), { cor: e.target.value, img: false, _im: null, bgBlob: null }); mudouFundo(); };
+  $('bgDesf').oninput = (e) => { fa().desfoque = +e.target.value; mudouFundo(); };
+  $('bgSombra').oninput = (e) => { fa().sombra = e.target.value / 100; mudouFundo(); };
+  $('bgTirar').onclick = () => { Object.assign(fa(), { img: false, _im: null, bgBlob: null }); mudouFundo(); };
+  $('bgDel').onclick = () => { if (E.fundos.length < 2) return; E.fundos.splice(E.fi, 1); E.fi = Math.max(0, E.fi - 1); mudouFundo(); };
+  $('bgPrinc').onclick = () => { const [f] = E.fundos.splice(E.fi, 1); E.fundos.unshift(f); E.fi = 0; mudouFundo(); };
+  async function usarFundo(blob) { const im = await loadImg(URL.createObjectURL(blob)); Object.assign(fa(), { _im: im, bgBlob: blob, img: true }); mudouFundo(); toast('Fundo aplicado ✓'); }
+  $('bgFile').onchange = (e) => { const f = e.target.files[0]; if (f) usarFundo(f); e.target.value = ''; };
+  $('bgGerar').onclick = async () => {
+    const ideia = $('bgIdeia').value.trim(); if (!ideia) { toast('Descreva o fundo (ex.: parede de tijolos com plantas).', true); return; }
+    $('bgGerar').disabled = true; $('bgStatus').textContent = 'Gerando o fundo… (10 a 40 s)';
+    try {
+      let desc = ideia; try { desc = await IA.groq(`Translate to English and expand into a short photographic description (max 45 words) of an EMPTY background/setting for a product photo: "${ideia}". No people, no products, no text. Answer with the description only.`); } catch (e) { /* segue com o texto original */ }
+      const [b] = await IA.gerar(`${desc.replace(/^["']|["']$/g, '')}. Empty scene, no people, no products, no text, eye-level camera, soft natural light, realistic depth of field, photorealistic background plate for product photography, square 1:1.`, 1);
+      if (!b) throw new Error('A IA de imagem não respondeu.');
+      if (!fa().nome || /^Fundo \d+$/.test(fa().nome)) fa().nome = ideia.slice(0, 40);
+      await usarFundo(b); $('bgStatus').textContent = '';
+    } catch (e) { $('bgStatus').textContent = '❌ ' + e.message; }
+    $('bgGerar').disabled = false;
+  };
+  /* foto final com um fundo específico (para a imagem principal/miniatura do site) */
+  function fotoCom(f) { const c = document.createElement('canvas'); c.width = E.W; c.height = E.H; Fundo.compor(c.getContext('2d'), E.W, E.H, E.recorte.cut, f._im || null, f); return c; }
+
   /* ================= máscara: composição, IA, histórico ================= */
   function compor() {
     const N = E.W * E.H, A = E.alpha, a = E.auto, ad = E.addL, de = E.delL;
-    for (let i = 0; i < N; i++) { let v = a ? a[i] : 0; const d = 255 - de[i]; if (d < v) v = d; if (ad[i] > v) v = ad[i]; A[i] = v; }
+    const ct = E.recorte ? E.recorte.A : null;
+    for (let i = 0; i < N; i++) { let v = a ? a[i] : 0; const d = 255 - de[i]; if (d < v) v = d; if (ad[i] > v) v = ad[i]; if (ct && ct[i] < v) v = ct[i]; A[i] = v; }
     E.review = null;
   }
   const opts = () => ({ alcance: +$('alcance').value, suavidade: +$('suav').value, produtos: E.sc.tipo === 'dupla' ? 2 : E.sc.mugs ? E.sc.mugs.length : 1 });
   function hint() {
     if (E.sc.mugs) return { mugs: E.sc.mugs };
-    if (E.zona) return { zona: E.zona, tipo: E.sc.tipo, produtos: E.sc.tipo === 'dupla' ? 2 : 1 };
-    const pos = E.manPts.filter((p) => p[2] === 1); if (pos.length) return { pontos: pos };
-    return null;
+    const al = E.recorte ? { alpha: E.recorte.bin } : {};
+    if (E.zona) return { ...al, zona: E.zona, tipo: E.sc.tipo, produtos: E.sc.tipo === 'dupla' ? 2 : 1 };
+    const pos = E.manPts.filter((p) => p[2] === 1); if (pos.length) return { ...al, pontos: pos };
+    return E.recorte ? al : null;
   }
+  /* pixels que a IA analisa: na imagem recortada, o recorte sobre cinza neutro (o fundo escolhido não interfere) */
+  const Dm = () => (E.recorte ? E.recorte.D : E.D);
   function fabDe() {                                          // mapa de tecido sem rodar o automático
     if (E.fab) return E.fab;
     const ref = new Uint8Array(E.W * E.H);
     if (E.alpha.some((v) => v > 200)) { const core = O.erode(Uint8Array.from(E.alpha, (v) => v > 200 ? 1 : 0), E.W, E.H, 6); for (let i = 0; i < ref.length; i++) ref[i] = core[i]; }
     for (const [x, y, l] of E.manPts) if (l === 1) for (let yy = Math.max(0, y - 14); yy < Math.min(E.H, y + 14); yy++) for (let xx = Math.max(0, x - 14); xx < Math.min(E.W, x + 14); xx++) ref[yy * E.W + (xx | 0)] = 1;
-    E.fab = O.fabric(E.D, E.W, E.H, ref); return E.fab;
+    E.fab = O.fabric(Dm(), E.W, E.H, ref); return E.fab;
   }
   async function auto() {
     if (!E.key) return;
     if (!E.samPronto) { E.autoQuandoPronto = true; toast('A IA ainda está lendo a foto; a máscara começa assim que terminar.'); await iaFila; return; }
     busy(true, 'Reconhecendo o produto…');
     try {
-      const r = await AutoMask.run(E.img, E.D, E.W, E.H, hint(), { ...opts(), manual: E.manPts }, (m) => busy(true, m));
+      const r = await AutoMask.run(E.img, Dm(), E.W, E.H, hint(), { ...opts(), manual: E.manPts }, (m) => busy(true, m));
       Object.assign(E, { autoPts: r.points, sam: r.sam, fab: r.fab, auto: r.alpha, sugs: r.sugestoes, origem: 'ia', dirty: true });
       if (!E.zona && E.sc.kind === 'g') E.zona = zonaAuto(r.bin);
       compor(); push(); painel(); render();
@@ -139,14 +213,14 @@
     if (!pts.some((p) => p[2] === 1)) { E.sam = null; E.auto = null; compor(); render(); painel(); return; }
     const my = ++rerunT; status('Atualizando a máscara…');
     try {
-      const fab = fabDe() || (E.fab = O.fabric(E.D, E.W, E.H, (() => { const r = new Uint8Array(E.W * E.H); for (const [x, y, l] of pts) if (l === 1) r[(y | 0) * E.W + (x | 0)] = 1; return O.dilate(r, E.W, E.H, 14); })()));
-      const r = await AutoMask.rerun(E.D, E.W, E.H, pts, fab, opts(), hint());
+      const fab = fabDe() || (E.fab = O.fabric(Dm(), E.W, E.H, (() => { const r = new Uint8Array(E.W * E.H); for (const [x, y, l] of pts) if (l === 1) r[(y | 0) * E.W + (x | 0)] = 1; return O.dilate(r, E.W, E.H, 14); })()));
+      const r = await AutoMask.rerun(Dm(), E.W, E.H, pts, fab, opts(), hint());
       if (my !== rerunT) return;
       Object.assign(E, { sam: r.sam, auto: r.alpha, origem: 'ia', dirty: true }); compor(); push(); painel(); render();
     } catch (e) { toast(e.message, true); }
     status('');
   }
-  function refinar() { if (!E.sam) return; const r = O.finish(E.sam, E.D, E.W, E.H, fabDe(), opts()); E.auto = r.alpha; E.dirty = true; compor(); push(); render(); painel(); }
+  function refinar() { if (!E.sam) return; const r = O.finish(E.sam, Dm(), E.W, E.H, fabDe(), opts()); E.auto = r.alpha; E.dirty = true; compor(); push(); render(); painel(); }
 
   /* histórico: guarda só referências; camadas do pincel são copiadas no começo de cada pincelada */
   function push() {
@@ -345,7 +419,7 @@
     $('fTipo').disabled = s.kind === 'c'; $('btnTroca').disabled = s.kind === 'c'; $('btnDel').textContent = s.deleted ? 'Restaurar cenário' : 'Excluir cenário'; $('btnDel').disabled = s.kind === 'c';
     $('zonaInfo').textContent = s.kind === 'c' ? 'Canecas: a geometria (posição e tamanho de cada caneca) continua a do site; aqui você ajusta a máscara de cor.' : E.zona ? `Área da estampa: ${E.zona.map((v) => Math.round(v * 100) + '%').join(' · ')}. Use a ferramenta ▭ para redesenhar.` : 'Sem área da estampa ainda: ela é criada sozinha com a máscara (ou desenhe com ▭).';
     $('sugs').innerHTML = E.sugs.map((x, i) => `<div class="sug"><b>${i + 1}</b><span>Área branca que pode ser do produto (${x.motivo}).</span><button type="button" data-s="${i}" data-a="inc">Incluir</button><button type="button" data-s="${i}" data-a="ign">Ignorar</button></div>`).join('');
-    $('btnSalvar').disabled = !E.dirty; $('btnDesc').disabled = !s.draft && !E.dirty;
+    $('btnSalvar').disabled = !E.dirty; $('btnDesc').disabled = !s.draft && !E.dirty; painelFundo();
     E.alphaVer = (E.alphaVer || 0) + 1; corCache = null;
     if (E.samPronto || $('report').innerHTML.indexOf('spin') < 0) mostrarRelatorio();
   }
@@ -362,6 +436,11 @@
     busy(true, 'Salvando…');
     const s = E.sc, rec = { ...(s.draft || {}), pendente: true, key: s.key, kind: s.kind, id: s.id, nome: s.nome, tipo: s.tipo, isNew: !!s.isNew, deleted: !!s.deleted, manPts: E.manPts, maskBlob: await maskBlob() };
     if (s.kind === 'g') Object.assign(rec, { zona: E.zona }, calibrar());
+    if (E.recorte) {                                           // foto principal = recorte + 1º fundo; recorte e fundos ficam guardados para reeditar
+      const fc = fotoCom(E.fundos[0]), im = await canvasBlob(fc, 'image/webp', .92), t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(fc, 0, 0, 360, 360);
+      E.imageBlob = im; E.thumbBlob = await canvasBlob(t, 'image/webp', .85);
+      Object.assign(rec, { recorte: true, cutBlob: E.recorte.cutBlob || null, fundos: E.fundos.map(({ _im, ...f }) => ({ ...f, img: !!_im })) });
+    } else Object.assign(rec, { recorte: false, cutBlob: null, fundos: null });
     if (E.imageBlob) Object.assign(rec, { imageBlob: E.imageBlob, thumbBlob: E.thumbBlob, imgVer: E.ver });
     await Store.put(rec); drafts.set(s.key, rec); E.dirty = false; E.origem = 'rascunho'; contarPendentes();
     E.sc = scene(s.key); busy(false); painel(); renderList(); toast('Cenário salvo ✓ Clique em “Publicar no site” quando quiser enviar.');
@@ -386,21 +465,34 @@
      (até o site refletir a mudança), mas os arquivos deles não são reenviados. */
   const pendentes = () => [...drafts.values()].filter((d) => d.pendente !== false);
   function montarPacote() {
-    const ds = [...drafts.values()], pend = pendentes(), files = [], leia = [], del = []; let mudouLista = false;
+    const ds = [...drafts.values()], pend = pendentes(), files = [], leia = [], del = [], V = Date.now(); let mudouLista = false;
+    const baseDe = (id) => CENARIOS.find((c) => c.id === id) || null;
+    const fundosArq = (id, fs) => (fs || []).filter((f) => f.img).map((f) => `assets/fundos/cena-${p2(id)}-${f.id}.webp`);
     for (const d of pend) {
       if (d.kind === 'c') { if (d.maskBlob) { files.push({ name: `assets/canecas/mascaras/${d.id}.webp`, data: d.maskBlob }); leia.push(`máscara da caneca "${d.nome}"`); } continue; }
-      const n = p2(d.id);
-      if (d.deleted) { if (!d.isNew) { del.push(`assets/cena-${n}.webp`, `assets/thumbs/cena-${n}.webp`, `assets/mascaras/cena-${n}.webp`); leia.push(`EXCLUÍDO cena ${n} · ${d.nome}`); mudouLista = true; } continue; }
+      const n = p2(d.id), b = baseDe(d.id), bFundos = b && b.recorte ? fundosArq(d.id, b.fundos) : [];
+      if (d.deleted) { if (!d.isNew) { del.push(`assets/cena-${n}.webp`, `assets/thumbs/cena-${n}.webp`, `assets/mascaras/cena-${n}.webp`, `assets/recortes/cena-${n}.png`, ...bFundos); leia.push(`EXCLUÍDO cena ${n} · ${d.nome}`); mudouLista = true; } continue; }
       if (d.maskBlob) files.push({ name: `assets/mascaras/cena-${n}.webp`, data: d.maskBlob });
       if (d.imageBlob) { files.push({ name: `assets/cena-${n}.webp`, data: d.imageBlob }); if (d.thumbBlob) files.push({ name: `assets/thumbs/cena-${n}.webp`, data: d.thumbBlob }); }
-      leia.push(`${d.isNew ? 'NOVO' : 'cena'} ${n} · ${d.nome}`); mudouLista = true;
+      if (d.recorte) {
+        if (d.cutBlob) files.push({ name: `assets/recortes/cena-${n}.png`, data: d.cutBlob });
+        for (const f of d.fundos || []) if (f.img && f.bgBlob) files.push({ name: `assets/fundos/cena-${n}-${f.id}.webp`, data: f.bgBlob });
+        const agora = fundosArq(d.id, d.fundos); del.push(...bFundos.filter((p) => !agora.includes(p)));
+      } else if (b && b.recorte) del.push(`assets/recortes/cena-${n}.png`, ...bFundos);
+      leia.push(`${d.isNew ? 'NOVO' : 'cena'} ${n} · ${d.nome}${d.recorte ? ` (recorte com ${(d.fundos || []).length} fundo(s))` : ''}`); mudouLista = true;
     }
     if (mudouLista) {
-      const lista = CENARIOS.map((c) => { const d = drafts.get('g:' + c.id); if (!d) return c; if (d.deleted) return null; return { ...c, nome: d.nome, tipo: d.tipo, zona: d.zona || c.zona, ref: d.ref ?? c.ref, dobra: d.dobra ?? c.dobra, escuro: d.escuro ?? c.escuro }; }).filter(Boolean);
-      for (const d of ds.filter((d) => d.isNew && !d.deleted && !CENARIOS.some((c) => c.id === d.id)).sort((a, b) => a.id - b.id)) lista.push({ id: d.id, tipo: d.tipo, nome: d.nome, zona: d.zona, ref: d.ref, dobra: d.dobra, escuro: d.escuro });
+      const ent = (c, d) => {
+        const e = { ...c, nome: d.nome, tipo: d.tipo, zona: d.zona || c.zona, ref: d.ref ?? c.ref, dobra: d.dobra ?? c.dobra, escuro: d.escuro ?? c.escuro, v: d.pendente === false ? (d.v || c.v) : V };
+        if (d.recorte === true) { e.recorte = true; e.fundos = (d.fundos || []).map((f) => ({ id: f.id, nome: f.nome, cor: f.cor, desfoque: f.desfoque, sombra: f.sombra, img: !!f.img })); }
+        else if (d.recorte === false) { delete e.recorte; delete e.fundos; }
+        return e;
+      };
+      const lista = CENARIOS.map((c) => { const d = drafts.get('g:' + c.id); if (!d) return c; if (d.deleted) return null; return ent(c, d); }).filter(Boolean);
+      for (const d of ds.filter((d) => d.isNew && !d.deleted && !CENARIOS.some((c) => c.id === d.id)).sort((a, b) => a.id - b.id)) lista.push(ent({ id: d.id }, d));
       files.push({ name: 'data/cenarios.js', data: 'const CENARIOS=' + JSON.stringify(lista) + ';' });
     }
-    return { files, del, leia, pend };
+    return { files, del, leia, pend, V };
   }
   function contarPendentes() { const n = pendentes().length; $('pubCnt').hidden = !n; $('pubCnt').textContent = n; }
 
@@ -430,7 +522,7 @@
   let publicarDepois = false;
   $('btnPub').onclick = async () => {
     if (E.dirty && !confirm('O cenário aberto tem alterações NÃO salvas, que não serão publicadas. Publicar o que já foi salvo?')) return;
-    const { files, del, leia, pend } = montarPacote();
+    const { files, del, leia, pend, V } = montarPacote();
     if (!files.length && !del.length) { toast('Nada pendente para publicar. Salve um cenário primeiro.'); return; }
     if (!GH.token()) { publicarDepois = true; abrirGH(); return; }
     if (!confirm(`Publicar no site agora?\n\n• ${leia.join('\n• ')}\n\n${files.length} arquivo(s) enviados${del.length ? ', ' + del.length + ' apagado(s)' : ''}. O site atualiza em 1 a 3 minutos.`)) return;
@@ -439,7 +531,7 @@
       const msg = `Cenários atualizados pelo admin: ${leia.slice(0, 6).join('; ')}${leia.length > 6 ? ` (+${leia.length - 6})` : ''}`;
       const c = await GH.publicar(files, del, msg, (m, p) => busy(true, m, p));
       const agora = Date.now();
-      for (const d of pend) { const rec = { ...d, pendente: false, publicadoEm: agora, commit: c.sha }; await Store.put(rec); drafts.set(d.key, rec); }
+      for (const d of pend) { const rec = { ...d, pendente: false, publicadoEm: agora, commit: c.sha, v: V }; await Store.put(rec); drafts.set(d.key, rec); }
       if (E.key && drafts.has(E.key)) E.sc = scene(E.key);
       renderList(); contarPendentes(); busy(false);
       toast('Publicado ✓ O site atualiza em 1 a 3 minutos (use Ctrl+F5 para ver).');
@@ -491,24 +583,41 @@
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) usarImagem(f, $('upTipo').value); };
   $('upFile').onchange = (e) => { const f = e.target.files[0]; if (f) usarImagem(f, $('upTipo').value); e.target.value = ''; };
 
-  /* toda foto vira quadrado 1254x1254 (padrão dos cenários) + miniatura 360 */
+  /* toda foto vira quadrado 1254x1254 (padrão dos cenários) + miniatura 360.
+     Foto com fundo transparente vira RECORTE: entra inteira (sem cortar) e o fundo é escolhido no editor. */
   async function usarImagem(blob, tipo) {
     $('modal').hidden = true; busy(true, 'Preparando a imagem…');
     try {
-      const img = await loadImg(URL.createObjectURL(blob)), S = 1254, s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas'); c.width = c.height = S;
-      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, S, S);
-      const imageBlob = await canvasBlob(c, 'image/webp', .92), t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(c, 0, 0, 360, 360);
-      const thumbBlob = await canvasBlob(t, 'image/webp', .85), ver = 'v' + Date.now();
+      const img = await loadImg(URL.createObjectURL(blob)), S = 1254, iw = img.naturalWidth, ih = img.naturalHeight;
+      // transparência? (mais de 3% de pixels transparentes)
+      const pc = document.createElement('canvas'), ps = Math.min(1, 256 / Math.max(iw, ih)); pc.width = Math.max(1, Math.round(iw * ps)); pc.height = Math.max(1, Math.round(ih * ps));
+      const pg = pc.getContext('2d', { willReadFrequently: true }); pg.drawImage(img, 0, 0, pc.width, pc.height);
+      const pd = pg.getImageData(0, 0, pc.width, pc.height).data; let tr = 0; for (let i = 3; i < pd.length; i += 4) if (pd[i] < 200) tr++;
+      const recorte = tr / (pd.length / 4) > .03;
+      const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+      if (recorte) {                                           // inteiro, centralizado, com 3% de respiro, encostado embaixo se for pessoa/produto cortado
+        const k = Math.min(S * .94 / iw, S * .94 / ih), w = iw * k, h = ih * k; g.drawImage(img, (S - w) / 2, S - h - S * .03, w, h);
+      } else { const m = Math.min(iw, ih); g.drawImage(img, (iw - m) / 2, (ih - m) / 2, m, m, 0, 0, S, S); }
+      const ver = 'v' + Date.now(), cutBlob = recorte ? await canvasBlob(c, 'image/png') : null;
+      const imageBlob = recorte ? null : await canvasBlob(c, 'image/webp', .92);
+      let thumbBlob = null; if (!recorte) { const t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(c, 0, 0, 360, 360); thumbBlob = await canvasBlob(t, 'image/webp', .85); }
       if (modo === 'novo') {
-        const id = nextId(), key = 'n:' + id, rec = { key, kind: 'g', id, isNew: true, pendente: true, tipo, nome: `${IA.PRODUTOS[tipo].nome} · Cenário ${p2(id)}`, imageBlob, thumbBlob, imgVer: ver, manPts: [] };
+        const id = nextId(), key = 'n:' + id, rec = { key, kind: 'g', id, isNew: true, pendente: true, tipo, nome: `${IA.PRODUTOS[tipo].nome} · Cenário ${p2(id)}`, imgVer: ver, manPts: [] };
+        if (recorte) Object.assign(rec, { recorte: true, cutBlob, fundos: [fundoPadrao(1)] }); else Object.assign(rec, { imageBlob, thumbBlob });
+        if (recorte) { const t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.fillStyle = '#d9d2cb'; tg.fillRect(0, 0, 360, 360); tg.drawImage(c, 0, 0, 360, 360); rec.thumbBlob = await canvasBlob(t, 'image/webp', .85); }
         await Store.put(rec); drafts.set(key, rec); renderList(); await abrir(key);
+        E.dirty = true; $('btnSalvar').disabled = false;
       } else {
-        const key = E.key; await abrir(key);
-        Object.assign(E, { imageBlob, thumbBlob, ver, zona: null, auto: null, sam: null, fab: null, autoPts: [], manPts: [], sugs: [] });
-        const im2 = await loadImg(URL.createObjectURL(imageBlob)), g2 = E.img.getContext('2d', { willReadFrequently: true }); g2.drawImage(im2, 0, 0, E.W, E.H); E.D = g2.getImageData(0, 0, E.W, E.H).data;
-        E.dirty = true; E.addL = new Uint8Array(E.W * E.H); E.delL = new Uint8Array(E.W * E.H); compor(); push(); painel(); render(); prepararIA();
+        // substituir: a imagem antiga sai por completo (nada fica por baixo)
+        const W = E.W, H = E.H, nc = document.createElement('canvas'); nc.width = W; nc.height = H; const ng = nc.getContext('2d', { willReadFrequently: true }); ng.drawImage(c, 0, 0, W, H);
+        Object.assign(E, { img: document.createElement('canvas'), ver, zona: null, auto: null, sam: null, fab: null, autoPts: [], manPts: [], sugs: [], recorte: null, fundos: null, imageBlob, thumbBlob });
+        E.img.width = W; E.img.height = H;
+        if (recorte) prepararRecorte(nc, cutBlob, [fundoPadrao(1)]);
+        else { E.img.getContext('2d', { willReadFrequently: true }).drawImage(nc, 0, 0); E.D = E.img.getContext('2d').getImageData(0, 0, W, H).data; }
+        E.dirty = true; E.addL = new Uint8Array(W * H); E.delL = new Uint8Array(W * H); corCache = null; compor(); push(); painel(); render(); prepararIA();
       }
-      E.autoQuandoPronto = true; busy(false); toast('Imagem pronta. A máscara será criada assim que a IA terminar de ler a foto.');
+      E.autoQuandoPronto = true; busy(false);
+      toast(recorte ? 'Imagem recortada recebida: a máscara fica limitada ao recorte. Escolha o fundo no painel “Fundo do cenário”.' : 'Imagem pronta. A máscara será criada assim que a IA terminar de ler a foto.');
       if (E.samPronto) { E.autoQuandoPronto = false; auto(); }
     } catch (e) { busy(false); toast(e.message, true); }
   }

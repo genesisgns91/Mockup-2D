@@ -95,6 +95,21 @@
         <label class="row">Outra cor <input id="corLivre" type="color" value="#1c8a4b"></label>
       </section>
 
+      <section class="card" id="cardFundo" hidden>
+        <h3>Fundos do cenário <small>(o cliente escolhe no site)</small></h3>
+        <p class="hint">A imagem é um recorte sem fundo: a máscara nunca passa da borda dele. Crie quantos fundos quiser; o <b>principal</b> é o que aparece primeiro e na miniatura.</p>
+        <div class="fundos" id="fundosLista"></div>
+        <label class="field">Nome do fundo <input id="bgNome" type="text" maxlength="40"></label>
+        <label class="row">Cor lisa <input id="bgCor" type="color" value="#d9d2cb"></label>
+        <div class="btns" style="margin-top:8px"><label class="btn ghost" style="cursor:pointer">Enviar imagem<input id="bgFile" type="file" accept="image/*" hidden></label><button class="btn ghost" id="bgTirar" type="button">Tirar imagem</button></div>
+        <label class="field" style="margin-top:8px">Gerar fundo com IA <input id="bgIdeia" type="text" placeholder="Ex.: parede de tijolos claros com plantas, luz da manhã"></label>
+        <button class="btn ghost wide" id="bgGerar" type="button">Gerar fundo</button>
+        <p class="hint" id="bgStatus"></p>
+        <label class="row">Desfoque <input id="bgDesf" type="range" min="0" max="14" value="0"><b id="bgDesfV">0 px</b></label>
+        <label class="row">Sombra <input id="bgSombra" type="range" min="0" max="100" value="50"><b id="bgSombraV">50%</b></label>
+        <div class="btns" style="margin-top:10px"><button class="btn ghost" id="bgPrinc" type="button">Tornar principal</button><button class="btn danger" id="bgDel" type="button">Remover fundo</button></div>
+      </section>
+
       <section class="card" id="cardDados">
         <h3>Dados do cenário</h3>
         <label class="field">Nome <input id="fNome" type="text"></label>
@@ -134,7 +149,7 @@
       <div class="opts" id="gOpts"></div>
     </div>
     <div class="m-body" data-p="up" hidden>
-      <label class="drop" id="drop"><input id="upFile" type="file" accept="image/*" hidden><b>Clique ou arraste a foto aqui</b><span>JPG, PNG ou WebP. Ela será recortada em quadrado (1254 × 1254), como os demais cenários.</span></label>
+      <label class="drop" id="drop"><input id="upFile" type="file" accept="image/*" hidden><b>Clique ou arraste a foto aqui</b><span>JPG, PNG ou WebP. Foto comum: recortada em quadrado (1254 × 1254). PNG/WebP <b>com fundo transparente</b>: entra inteira, a máscara fica presa ao recorte e você escolhe o fundo depois.</span></label>
       <label class="field" id="upTipoW">Produto <select id="upTipo"></select></label>
     </div>
   </div>
@@ -174,6 +189,7 @@
 <script src="../data/cenarios.js"></script>
 <script src="../data/canecas.js"></script>
 <script src="../js/cor.js"></script>
+<script src="../js/fundo.js"></script>
 <script src="js/config.js"></script>
 <script src="js/sam.js"></script>
 <script src="js/maskops.js"></script>
