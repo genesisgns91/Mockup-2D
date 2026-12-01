@@ -44,6 +44,30 @@ COR DO PRODUTO
 - As máscaras vêm prontas. Para corrigir um cenário, edite DICAS em tools/gerar_mascaras.js
   (rect/core, cortes, parede, borda, preencher) e rode:  cd tools && npm i && node gerar_mascaras.js --so=g20
 
+ÁREA DO ADMINISTRADOR — EDITOR DE CENÁRIOS E MÁSCARAS (pasta admin/)
+Endereço: https://genesisgns91.github.io/Mockup-2D/admin/
+- Máscara inteligente: a IA (Segment Anything, roda no próprio navegador, grátis) reconhece o produto, confere a cor
+  do tecido, acrescenta o que faltou (inclusive partes separadas, como a manga do outro lado da alça), tira o que vazou
+  (pele, calça, fundo) e completa até a borda real com borda suave. O que for arriscado (calça branca, neve, parede
+  clara encostada no produto) não entra sozinho: aparece como SUGESTÃO para aprovar com 1 clique.
+- Na 1ª vez o navegador baixa o modelo de IA (~120 MB) e guarda; cada foto leva ~20–35 s para a IA "ler" uma única
+  vez (também fica guardado). Depois, cada clique refaz a máscara em menos de 1 s.
+- Ferramentas de apoio: Ponto produto (+), Ponto fora (−), pincéis incluir/tirar (com "respeitar bordas"),
+  área da estampa (▭), zoom, desfazer/refazer. Vistas: máscara, prévia com cor, dúvidas da IA, só a máscara, original.
+- Novo cenário / Substituir imagem: gerar com IA (Groq escreve o prompt, FLUX gera as fotos, em rodízio pelos Workers)
+  ou enviar uma foto (de qualquer IA). A foto vira quadrado 1254x1254 e a máscara é criada sozinha.
+- Salvar guarda o cenário como rascunho NESTE navegador. "Exportar alterações (ZIP)" gera o pacote com as imagens,
+  máscaras e o data/cenarios.js atualizado + LEIA-ALTERACOES.txt dizendo o que enviar/apagar no GitHub.
+- Login: enquanto admin/js/config.js tiver firebase:null, abre em modo local (o editor não altera o site sozinho).
+  Para exigir login com Google, preencha firebase e admins nesse arquivo.
+- Workers de IA e lista de cenários prioritários: admin/js/config.js.
+- Atalhos: P ponto +, N ponto −, B pincel incluir, E pincel tirar, R área, H mover (ou segure Espaço),
+  1–5 trocam a vista, 0 ajusta o zoom, Ctrl+Z / Ctrl+Shift+Z, Ctrl+S salva.
+
+RECOLORAÇÃO (js/cor.js) — borda sem halo
+- Nos pixels da borda (máscara parcial) a cor nova é aplicada só na parcela de tecido do pixel, estimada pelos
+  vizinhos de dentro. Acabou o filete claro em volta do produto, inclusive com as máscaras antigas.
+
 ATALHOS
 Camisetas: setas movem a estampa selecionada · Esc e depois ← → trocam de cenário · Ctrl+Z / Ctrl+Shift+Z desfazer/refazer
 Canecas:   ← → trocam de cenário · M espelha a cena

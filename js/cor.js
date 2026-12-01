@@ -21,6 +21,15 @@ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 /* luminância linear (0..1) de uma cor hex: decide se a cor é escura (estampa opaca, brilho de tecido) */
 const lumOf=h=>{const c=rgb(h).map(v=>lin[v]);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
 
+/* soma numa janela (2r+1)² de um array RGBA intercalado (separável, O(n)) */
+function boxSum4(A,W,H,r){
+  const T=new Float32Array(A.length),O=new Float32Array(A.length);
+  for(let y=0;y<H;y++){const o=y*W*4;for(let c=0;c<4;c++){let s=0;for(let x=0;x<=r&&x<W;x++)s+=A[o+x*4+c];
+    for(let x=0;x<W;x++){T[o+x*4+c]=s;const a=x+r+1,b=x-r;if(a<W)s+=A[o+a*4+c];if(b>=0)s-=A[o+b*4+c];}}}
+  for(let x=0;x<W;x++)for(let c=0;c<4;c++){let s=0;for(let y=0;y<=r&&y<H;y++)s+=T[(y*W+x)*4+c];
+    for(let y=0;y<H;y++){O[(y*W+x)*4+c]=s;const a=y+r+1,b=y-r;if(a<H)s+=T[(a*W+x)*4+c];if(b>=0)s-=T[(b*W+x)*4+c];}}
+  return O;
+}
 /* D: RGBA (modificado no lugar) · M: máscara 0-255 por pixel · retorna a razão de luminância nova/antiga */
 function recolor(D,M,n,hex,o={}){
   const gloss=o.gloss??.1,sheen=o.sheen??.06,hi=o.hi||[1.35,1.7],satG=o.sat||[.07,.2];
@@ -37,18 +46,37 @@ function recolor(D,M,n,hex,o={}){
   const satF=(Math.max(...F)-Math.min(...F))/(Math.max(...F)+1);
   /* 2) cor-alvo com um piso de luz ambiente (nenhum tecido real é 0% refletivo) */
   const Cl=Tl.map(v=>v*.97+.009),dark=1-Math.min(1,Tlum*5);
-  let sOld=0,sNew=0;
-  for(let i=0;i<n;i++){
-    let w=M[i]/255;if(w<.01)continue;
-    const j=i*4,r=D[j],g=D[j+1],b=D[j+2],L=.2126*r+.7152*g+.0722*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=(mx-mn)/(mx+1),Lf=L/Fl;
+  const prot=(r,g,b)=>{const L=.2126*r+.7152*g+.0722*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=(mx-mn)/(mx+1),Lf=L/Fl;
     // proteção: pele, cabelo, jeans, céu e reflexos estourados não são tecido branco
-    w*=(1-sm(satF+satG[0],satF+satG[1],sat))*sm(.1,.28,Lf)*(1-sm(hi[0],hi[1],Lf));
-    if(w<.01)continue;
-    const rl=lin[r],gl=lin[g],bl=lin[b];
+    return (1-sm(satF+satG[0],satF+satG[1],sat))*sm(.1,.28,Lf)*(1-sm(hi[0],hi[1],Lf));};
+  const out=[0,0,0];
+  const novo=(rl,gl,bl)=>{                                                     // cor nova de um pixel de tecido (luz linear)
     let Lr=(.2126*rl+.7152*gl+.0722*bl)/FL;if(Lr>1.7)Lr=1.7;
     const sr=Lr+(rl/Fr-Lr)*.5,sg=Lr+(gl/Fg-Lr)*.5,sb=Lr+(bl/Fb-Lr)*.5;        // mantém metade do tom da luz da cena
     const spec=gloss*sm(.97,1.13,Lr)*(1-.55*Tlum)+dark*sheen*Lr*Lr*Lr;       // brilho do esmalte / "sheen" do tecido escuro
-    const nr=toS(Cl[0]*sr+spec),ng=toS(Cl[1]*sg+spec),nb=toS(Cl[2]*sb+spec);
+    out[0]=toS(Cl[0]*sr+spec);out[1]=toS(Cl[1]*sg+spec);out[2]=toS(Cl[2]*sb+spec);return out;};
+  /* 3) borda: o pixel da borda é uma MISTURA de tecido e fundo (pixel = a·tecido + (1−a)·fundo). Recolorir a mistura
+        deixava um filete claro em volta do produto. Aqui o tecido daquele ponto é estimado pelos vizinhos de dentro e só a
+        parte do tecido é trocada: pixel + a·(tecido novo − tecido). Resultado: borda limpa, sem halo, também em fundo escuro. */
+  const Wd=o.W||Math.round(Math.sqrt(n)),Hd=n/Wd;let FE=null;
+  if(o.borda!==false&&Number.isInteger(Hd)&&Hd>2){
+    const A=new Float32Array(n*4);let tem=false;
+    for(let i=0;i<n;i++)if(M[i]>=245){const j=i*4,p=prot(D[j],D[j+1],D[j+2]);if(p>.5){A[j]=D[j];A[j+1]=D[j+1];A[j+2]=D[j+2];A[j+3]=1;}}
+    for(let i=0;i<n;i++)if(M[i]>8&&M[i]<245){tem=true;break;}
+    if(tem){FE=boxSum4(A,Wd,Hd,6);}
+  }
+  let sOld=0,sNew=0;
+  for(let i=0;i<n;i++){
+    let w=M[i]/255;if(w<.01)continue;
+    const j=i*4,r=D[j],g=D[j+1],b=D[j+2];
+    if(FE&&M[i]<245&&FE[j+3]>.6){
+      const q=FE[j+3],fr=FE[j]/q,fg=FE[j+1]/q,fb=FE[j+2]/q,c=novo(lin[Math.round(fr)],lin[Math.round(fg)],lin[Math.round(fb)]);
+      D[j]=r+(c[0]-fr)*w;D[j+1]=g+(c[1]-fg)*w;D[j+2]=b+(c[2]-fb)*w;
+      sOld+=(.2126*fr+.7152*fg+.0722*fb)*w;sNew+=(.2126*c[0]+.7152*c[1]+.0722*c[2])*w;continue;
+    }
+    w*=prot(r,g,b);
+    if(w<.01)continue;
+    const L=.2126*r+.7152*g+.0722*b,c=novo(lin[r],lin[g],lin[b]),nr=c[0],ng=c[1],nb=c[2];
     sOld+=L*w;sNew+=(.2126*nr+.7152*ng+.0722*nb)*w;
     D[j]=r+(nr-r)*w;D[j+1]=g+(ng-g)*w;D[j+2]=b+(nb-b)*w;
   }

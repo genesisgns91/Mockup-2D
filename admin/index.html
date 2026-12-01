@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Administração de cenários | Almatiê Mockups</title>
+<link rel="stylesheet" href="css/admin.css">
+<script>
+/* isolamento de origem (IA mais rápida): registra o service worker da pasta admin e recarrega uma única vez */
+(function(){
+  if(window.crossOriginIsolated||!('serviceWorker' in navigator)||!window.isSecureContext)return;
+  navigator.serviceWorker.register('coi-sw.js').then(function(r){
+    if(navigator.serviceWorker.controller||sessionStorage.getItem('coi-reload'))return;
+    sessionStorage.setItem('coi-reload','1');
+    (r.active?Promise.resolve():new Promise(function(ok){navigator.serviceWorker.addEventListener('controllerchange',ok,{once:true});setTimeout(ok,3000);})).then(function(){location.reload();});
+  }).catch(function(){});
+})();
+</script>
+</head>
+<body>
+<div class="app" id="app" hidden>
+  <header class="top">
+    <div class="brand"><div class="mark">A</div><div><div class="name">Almatiê Art</div><div class="sub">Administração de cenários · Mockup 2D</div></div></div>
+    <div class="top-r">
+      <span class="who" id="who"></span>
+      <a class="btn ghost" href="../index.html" target="_blank" rel="noopener">Abrir o site</a>
+      <button class="btn ghost" id="btnNovo" type="button">＋ Novo cenário</button>
+      <button class="btn primary" id="btnExport" type="button">Exportar alterações (ZIP)</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- lista de cenários -->
+    <aside class="list">
+      <input class="search" id="busca" type="search" placeholder="Buscar cenário…" aria-label="Buscar cenário">
+      <div class="chips" id="filtros"></div>
+      <div class="grid" id="lista"></div>
+    </aside>
+
+    <!-- palco -->
+    <section class="stage-wrap">
+      <div class="views" id="views" role="tablist">
+        <button data-v="over" class="on" type="button">Máscara sobre a foto</button>
+        <button data-v="cor" type="button">Prévia com cor</button>
+        <button data-v="duv" type="button">Dúvidas da IA</button>
+        <button data-v="mask" type="button">Só a máscara</button>
+        <button data-v="orig" type="button">Original</button>
+      </div>
+      <div class="stage" id="stage">
+        <div class="board" id="board"><canvas id="cv"></canvas><canvas id="ov"></canvas></div>
+        <div class="empty" id="empty">Escolha um cenário à esquerda ou crie um novo.</div>
+        <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyMsg">Processando…</div><div class="bar"><i id="busyBar"></i></div></div>
+      </div>
+      <div class="toolbar" id="toolbar">
+        <div class="tools" role="radiogroup" aria-label="Ferramenta">
+          <button data-t="mao" type="button" title="Mover a imagem (ou segure Espaço)">✋<span>Mover</span></button>
+          <button data-t="pos" type="button" title="Clique no que É produto">＋<span>Ponto produto</span></button>
+          <button data-t="neg" type="button" title="Clique no que NÃO é produto">－<span>Ponto fora</span></button>
+          <button data-t="add" type="button" title="Pintar para incluir">🖌<span>Pincel incluir</span></button>
+          <button data-t="del" type="button" title="Pintar para tirar">⌫<span>Pincel tirar</span></button>
+          <button data-t="zona" type="button" title="Desenhar a área de impressão da estampa">▭<span>Área da estampa</span></button>
+        </div>
+        <label class="mini">Pincel <input id="brush" type="range" min="4" max="120" value="28"><b id="brushV">28</b></label>
+        <label class="mini chk"><input id="brushSmart" type="checkbox" checked> Respeitar bordas</label>
+        <div class="zoom"><button id="zOut" type="button" aria-label="Diminuir zoom">−</button><b id="zVal">100%</b><button id="zIn" type="button" aria-label="Aumentar zoom">+</button><button id="zFit" type="button">Ajustar</button></div>
+        <div class="hist"><button id="undo" type="button" title="Desfazer (Ctrl+Z)" disabled>↶</button><button id="redo" type="button" title="Refazer (Ctrl+Shift+Z)" disabled>↷</button></div>
+      </div>
+    </section>
+
+    <!-- painel -->
+    <aside class="panel" id="panel">
+      <div class="sc-head"><div class="sc-name" id="scName">—</div><div class="sc-meta" id="scMeta"></div></div>
+
+      <section class="card">
+        <h3>Máscara inteligente</h3>
+        <p class="hint">A IA reconhece o produto, confere a cor do tecido, corrige o que faltou ou sobrou e completa até a borda real.</p>
+        <button class="btn primary wide" id="btnAuto" type="button" disabled>✨ Reconhecer produto e criar máscara</button>
+        <div class="report" id="report" hidden></div>
+        <div class="sugs" id="sugs"></div>
+        <label class="row">Alcance até a borda <input id="alcance" type="range" min="0" max="8" value="3"><b id="alcanceV">3 px</b></label>
+        <label class="row">Suavidade da borda <input id="suav" type="range" min="1" max="6" value="3"><b id="suavV">3</b></label>
+      </section>
+
+      <section class="card">
+        <h3>Ajuste manual <small>(apoio)</small></h3>
+        <p class="hint">Pontos: clique no produto (＋) ou fora dele (－); a IA refaz a máscara na hora. Botão direito apaga um ponto. Pincéis: retoques finos.</p>
+        <div class="btns"><button class="btn ghost" id="clrPts" type="button">Limpar pontos</button><button class="btn ghost" id="clrBrush" type="button">Limpar pincéis</button></div>
+      </section>
+
+      <section class="card">
+        <h3>Prévia de cor</h3>
+        <div class="sw" id="swatches"></div>
+        <label class="row">Outra cor <input id="corLivre" type="color" value="#1c8a4b"></label>
+      </section>
+
+      <section class="card" id="cardDados">
+        <h3>Dados do cenário</h3>
+        <label class="field">Nome <input id="fNome" type="text"></label>
+        <label class="field">Tipo <select id="fTipo"><option value="masculina">Camiseta masculina</option><option value="feminina">Camiseta feminina</option><option value="ecobag">Ecobag</option><option value="dupla">Dupla</option></select></label>
+        <p class="hint" id="zonaInfo"></p>
+        <div class="btns">
+          <button class="btn ghost" id="btnTroca" type="button">Substituir imagem</button>
+          <button class="btn danger" id="btnDel" type="button">Excluir cenário</button>
+        </div>
+      </section>
+
+      <div class="save">
+        <button class="btn ghost" id="btnDesc" type="button" disabled>Descartar alterações</button>
+        <button class="btn primary" id="btnSalvar" type="button" disabled>Salvar cenário</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- novo cenário / substituir imagem -->
+<div class="modal" id="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mTit">
+    <button class="x" id="mFechar" type="button" aria-label="Fechar">×</button>
+    <h2 id="mTit">Novo cenário</h2>
+    <div class="tabs"><button data-m="ia" class="on" type="button">Gerar com IA</button><button data-m="up" type="button">Enviar imagem</button></div>
+    <div class="m-body" data-p="ia">
+      <div class="two">
+        <label class="field">Produto <select id="gTipo"></select></label>
+        <label class="field">Quantas opções <select id="gN"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+      </div>
+      <label class="field">Descreva o cenário (em português)
+        <textarea id="gIdeia" rows="2" placeholder="Ex.: jovem em uma cafeteria moderna, luz de fim de tarde, plantas ao fundo"></textarea></label>
+      <div class="btns"><button class="btn ghost" id="gPrompt" type="button">1. Criar prompt com IA (Groq)</button><button class="btn primary" id="gGerar" type="button">2. Gerar imagens (FLUX)</button></div>
+      <label class="field">Prompt (pode editar; também serve para outra IA de imagem)
+        <textarea id="gTexto" rows="5"></textarea></label>
+      <div class="btns"><button class="btn ghost" id="gCopiar" type="button">Copiar prompt</button><span class="hint" id="gStatus"></span></div>
+      <div class="opts" id="gOpts"></div>
+    </div>
+    <div class="m-body" data-p="up" hidden>
+      <label class="drop" id="drop"><input id="upFile" type="file" accept="image/*" hidden><b>Clique ou arraste a foto aqui</b><span>JPG, PNG ou WebP. Ela será recortada em quadrado (1254 × 1254), como os demais cenários.</span></label>
+      <label class="field" id="upTipoW">Produto <select id="upTipo"></select></label>
+    </div>
+  </div>
+</div>
+
+<!-- login -->
+<div class="gate" id="gate" hidden>
+  <div class="dlg small">
+    <div class="mark big">A</div>
+    <h2>Área do administrador</h2>
+    <p id="gateMsg">Entre com a conta autorizada.</p>
+    <button class="btn primary wide" id="gateBtn" type="button">Entrar com Google</button>
+  </div>
+</div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="../data/cenarios.js"></script>
+<script src="../data/canecas.js"></script>
+<script src="../js/cor.js"></script>
+<script src="js/config.js"></script>
+<script src="js/sam.js"></script>
+<script src="js/maskops.js"></script>
+<script src="js/automask.js"></script>
+<script src="js/ia.js"></script>
+<script src="js/store.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>

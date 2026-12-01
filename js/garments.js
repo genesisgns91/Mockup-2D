@@ -103,7 +103,7 @@ async function applyTint(){
   const W=scene.naturalWidth,H=scene.naturalHeight,c=document.createElement('canvas');c.width=W;c.height=H;
   const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(scene,0,0);
   const id=x.getImageData(0,0,W,H),M=Cor.maskPixels(mi,W,H,(q,im)=>q.drawImage(im,0,0,W,H));
-  const k=Cor.recolor(id.data,M,W*H,tint,{gloss:.1,sheen:.022,hi:[1.35,1.7]});if(k==null)return false;
+  const k=Cor.recolor(id.data,M,W*H,tint,{gloss:.1,sheen:.022,hi:[1.55,2.0],W});if(k==null)return false;
   x.putImageData(id,0,0);sceneC=c;refEff=cur.ref*k;return true;
 }
 async function setTint(hex,quiet){tint=hex||null;if(quiet)return true;const ok=await applyTint();if(!ok){tint=null;sceneC=null;refEff=0;}render();return ok;}

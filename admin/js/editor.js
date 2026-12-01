@@ -1,0 +1,514 @@
+'use strict';
+/* Editor de cenários e máscaras (área do administrador) */
+(() => {
+  const $ = (id) => document.getElementById(id), C = window.ADMIN_CONFIG, p2 = (n) => String(n).padStart(2, '0'), O = MaskOps;
+  const TIPOS = { masculina: 'Camiseta masculina', feminina: 'Camiseta feminina', ecobag: 'Ecobag', dupla: 'Dupla', caneca: 'Caneca' };
+  const OPT_G = { gloss: .1, sheen: .022, hi: [1.55, 2.0] }, OPT_C = { gloss: .9, sheen: .045, hi: [1.9, 2.6], sat: [.3, .55] };
+  function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; $('toasts').appendChild(t); setTimeout(() => t.remove(), err ? 5200 : 2600); }
+  const loadImg = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Não abriu ' + src)); i.src = src; });
+  const blobURL = new Map(); const urlOf = (k, b) => { if (!b) return null; const o = blobURL.get(k); if (o && o.b === b) return o.u; if (o) URL.revokeObjectURL(o.u); const u = URL.createObjectURL(b); blobURL.set(k, { b, u }); return u; };
+
+  /* ================= catálogo (base do site + rascunhos) ================= */
+  const BASE = [
+    ...CENARIOS.map((c) => ({ key: 'g:' + c.id, kind: 'g', id: c.id, nome: c.nome, tipo: c.tipo, zona: c.zona, ref: c.ref, dobra: c.dobra, escuro: c.escuro,
+      src: `../assets/cena-${p2(c.id)}.webp`, thumb: `../assets/thumbs/cena-${p2(c.id)}.webp`, mask: `../assets/mascaras/cena-${p2(c.id)}.webp` })),
+    ...Object.entries(CANECAS_SCENES).map(([k, s]) => ({ key: 'c:' + k, kind: 'c', id: k, nome: s.name, tipo: 'caneca', mugs: s.mugs, tema: (CANECAS_META[k] || {}).theme,
+      src: '../' + s.src, thumb: '../' + ((CANECAS_META[k] || {}).thumb || s.src), mask: '../' + s.src.replace('assets/canecas/', 'assets/canecas/mascaras/').replace(/\.\w+$/, '.webp') })),
+  ];
+  let drafts = new Map();
+  const scene = (key) => { const b = BASE.find((x) => x.key === key), d = drafts.get(key); if (!b && !d) return null; return { ...(b || {}), ...(d || {}), base: b || null, draft: d || null }; };
+  const allScenes = () => { const keys = new Set([...BASE.map((b) => b.key), ...drafts.keys()]); return [...keys].map(scene).filter(Boolean); };
+  const nextId = () => Math.max(0, ...CENARIOS.map((c) => c.id), ...[...drafts.values()].filter((d) => d.isNew).map((d) => d.id)) + 1;
+
+  /* ================= lista ================= */
+  const FILTROS = [['todos', 'Todos'], ['prio', 'Prioritários'], ['cam', 'Camisetas'], ['eco', 'Ecobags'], ['can', 'Canecas'], ['alt', 'Alterados'], ['nov', 'Novos']];
+  let filtro = 'prio', busca = '';
+  $('filtros').innerHTML = FILTROS.map(([k, n]) => `<button type="button" data-f="${k}" class="${k === filtro ? 'on' : ''}">${n}</button>`).join('');
+  $('filtros').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.f; [...$('filtros').children].forEach((x) => x.classList.toggle('on', x === b)); renderList(); };
+  $('busca').oninput = (e) => { busca = e.target.value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); renderList(); };
+  function passa(s) {
+    if (busca && !(s.nome + ' ' + s.id + ' ' + (s.tema || '')).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(busca)) return false;
+    switch (filtro) {
+      case 'prio': return s.kind === 'g' && !s.isNew && C.prioritarios.includes(s.id);
+      case 'cam': return ['masculina', 'feminina', 'dupla'].includes(s.tipo);
+      case 'eco': return s.tipo === 'ecobag';
+      case 'can': return s.kind === 'c';
+      case 'alt': return !!s.draft;
+      case 'nov': return !!s.isNew;
+      default: return true;
+    }
+  }
+  function renderList() {
+    const L = allScenes().filter(passa).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'g' ? -1 : 1) || (a.kind === 'g' ? a.id - b.id : 0));
+    $('lista').innerHTML = L.map((s) => {
+      const th = s.draft && s.draft.thumbBlob ? urlOf('t' + s.key, s.draft.thumbBlob) : s.thumb;
+      const st = s.deleted ? '<span class="st x">excluir</span>' : s.isNew ? '<span class="st nv">novo</span>' : s.draft ? '<span class="st ok">✓ revisado</span>' : '';
+      return `<button type="button" class="it${E.key === s.key ? ' on' : ''}${s.deleted ? ' del' : ''}" data-k="${s.key}" title="${s.nome}"><img loading="lazy" src="${th}" alt="">${st}<span class="lb">${s.kind === 'g' ? '#' + s.id + ' · ' : ''}${s.nome.replace(/^(Camiseta (masculina|feminina)|Ecobag|Dupla) · /, '')}</span></button>`;
+    }).join('') || '<p class="hint" style="grid-column:1/-1">Nada neste filtro.</p>';
+  }
+  $('lista').onclick = async (e) => { const b = e.target.closest('.it'); if (!b) return; if (E.dirty && !confirm('Há alterações não salvas neste cenário. Trocar mesmo assim?')) return; await abrir(b.dataset.k); };
+
+  /* ================= estado do editor ================= */
+  const E = { key: null };
+  let tool = 'pos', view = 'over', cor = '#1c8a4b', hist = [], hi = -1;
+
+  function busy(on, msg, p) { $('busy').hidden = !on; if (msg) $('busyMsg').textContent = msg; $('busyBar').style.width = (p == null ? 0 : Math.round(p * 100)) + '%'; $('busyBar').parentElement.style.visibility = p == null ? 'hidden' : 'visible'; }
+
+  async function imagemDe(s) {
+    if (s.draft && s.draft.imageBlob) return loadImg(urlOf('i' + s.key, s.draft.imageBlob));
+    return loadImg(s.src);
+  }
+  async function abrir(key) {
+    const s = scene(key); if (!s) return;
+    busy(true, 'Abrindo o cenário…');
+    try {
+      const img = await imagemDe(s), W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+      Object.assign(E, { key, sc: s, img: c, W, H, D: g.getImageData(0, 0, W, H).data, fab: null, autoPts: [], manPts: (s.draft && s.draft.manPts) || [], sam: null, auto: null,
+        addL: new Uint8Array(W * H), delL: new Uint8Array(W * H), alpha: new Uint8Array(W * H), sugs: [], zona: s.zona ? s.zona.slice() : null, dirty: false, origem: 'nenhuma',
+        imageBlob: (s.draft && s.draft.imageBlob) || null, thumbBlob: (s.draft && s.draft.thumbBlob) || null, ver: (s.draft && s.draft.imgVer) || 'orig', samPronto: false, review: null });
+      // máscara existente (rascunho salvo ou a do site)
+      let mi = null;
+      if (s.draft && s.draft.maskBlob) mi = await loadImg(urlOf('m' + key, s.draft.maskBlob)).catch(() => null);
+      else if (!s.isNew && !(s.draft && s.draft.imageBlob)) mi = await loadImg(s.mask).catch(() => null);
+      if (mi) { const M = Cor.maskPixels(mi, W, H, (q, im) => q.drawImage(im, 0, 0, W, H)); E.auto = M; E.origem = s.draft && s.draft.maskBlob ? 'rascunho' : 'site'; }
+      for (const [k, v] of [['board', ''], ['empty', 'none']]) $(k).style.display = v;
+      $('cv').width = $('ov').width = W; $('cv').height = $('ov').height = H;
+      $('cv').style.width = $('ov').style.width = W + 'px'; $('cv').style.height = $('ov').style.height = H + 'px';
+      hist = []; hi = -1; compor(); push(); fit(); painel(); renderList(); render();
+      busy(false);
+      prepararIA();
+    } catch (e) { busy(false); toast(e.message, true); }
+  }
+  /* o passo lento da IA (ler a foto) roda assim que o cenário abre; reabrir é instantâneo (fica guardado) */
+  let iaFila = Promise.resolve();
+  function prepararIA() {
+    const key = E.key, ek = E.key + ':' + E.ver;
+    E.samPronto = false; $('btnAuto').disabled = true; status('Preparando a IA para esta foto…');
+    iaFila = iaFila.then(async () => {
+      if (E.key !== key) return;
+      const t0 = Date.now(), tick = setInterval(() => { if (E.key === key && !E.samPronto) status(`IA lendo a foto… ${Math.round((Date.now() - t0) / 1000)} s (só na 1ª vez)`); }, 1000);
+      try {
+        await Sam.init((p, m) => { if (E.key === key) status(m + ' ' + Math.round(p * 100) + '%'); });
+        await Sam.setImage(E.img, ek);
+        if (E.key === key) { E.samPronto = true; $('btnAuto').disabled = false; status(''); if (E.autoQuandoPronto) { E.autoQuandoPronto = false; auto(); } }
+      } catch (e) { if (E.key === key) { status('Falha ao preparar a IA: ' + e.message); toast('IA indisponível: ' + e.message, true); } }
+      finally { clearInterval(tick); }
+    });
+  }
+  async function iaPronta() { if (E.samPronto) return true; busy(true, 'Aguardando a IA terminar de ler a foto…'); await iaFila; busy(false); return E.samPronto; }
+  function status(t) { const r = $('report'); if (!t) { mostrarRelatorio(); return; } r.hidden = false; r.innerHTML = `<span class="spin" style="display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:-2px"></span> ${t}`; }
+
+  /* ================= máscara: composição, IA, histórico ================= */
+  function compor() {
+    const N = E.W * E.H, A = E.alpha, a = E.auto, ad = E.addL, de = E.delL;
+    for (let i = 0; i < N; i++) { let v = a ? a[i] : 0; const d = 255 - de[i]; if (d < v) v = d; if (ad[i] > v) v = ad[i]; A[i] = v; }
+    E.review = null;
+  }
+  const opts = () => ({ alcance: +$('alcance').value, suavidade: +$('suav').value, produtos: E.sc.tipo === 'dupla' ? 2 : E.sc.mugs ? E.sc.mugs.length : 1 });
+  function hint() {
+    if (E.sc.mugs) return { mugs: E.sc.mugs };
+    if (E.zona) return { zona: E.zona, tipo: E.sc.tipo, produtos: E.sc.tipo === 'dupla' ? 2 : 1 };
+    const pos = E.manPts.filter((p) => p[2] === 1); if (pos.length) return { pontos: pos };
+    return null;
+  }
+  function fabDe() {                                          // mapa de tecido sem rodar o automático
+    if (E.fab) return E.fab;
+    const ref = new Uint8Array(E.W * E.H);
+    if (E.alpha.some((v) => v > 200)) { const core = O.erode(Uint8Array.from(E.alpha, (v) => v > 200 ? 1 : 0), E.W, E.H, 6); for (let i = 0; i < ref.length; i++) ref[i] = core[i]; }
+    for (const [x, y, l] of E.manPts) if (l === 1) for (let yy = Math.max(0, y - 14); yy < Math.min(E.H, y + 14); yy++) for (let xx = Math.max(0, x - 14); xx < Math.min(E.W, x + 14); xx++) ref[yy * E.W + (xx | 0)] = 1;
+    E.fab = O.fabric(E.D, E.W, E.H, ref); return E.fab;
+  }
+  async function auto() {
+    if (!E.key) return;
+    if (!E.samPronto) { E.autoQuandoPronto = true; toast('A IA ainda está lendo a foto; a máscara começa assim que terminar.'); await iaFila; return; }
+    busy(true, 'Reconhecendo o produto…');
+    try {
+      const r = await AutoMask.run(E.img, E.D, E.W, E.H, hint(), { ...opts(), manual: E.manPts }, (m) => busy(true, m));
+      Object.assign(E, { autoPts: r.points, sam: r.sam, fab: r.fab, auto: r.alpha, sugs: r.sugestoes, origem: 'ia', dirty: true });
+      if (!E.zona && E.sc.kind === 'g') E.zona = zonaAuto(r.bin);
+      compor(); push(); painel(); render();
+      toast(E.sugs.length ? `Máscara pronta. A IA deixou ${E.sugs.length} sugestão(ões) para você conferir.` : 'Máscara pronta ✓');
+    } catch (e) { toast(e.message, true); }
+    busy(false);
+  }
+  let rerunT = 0;
+  async function refazerPontos() {
+    if (!(await iaPronta())) return;
+    const pts = E.autoPts.concat(E.manPts);
+    if (!pts.some((p) => p[2] === 1)) { E.sam = null; E.auto = null; compor(); render(); painel(); return; }
+    const my = ++rerunT; status('Atualizando a máscara…');
+    try {
+      const fab = fabDe() || (E.fab = O.fabric(E.D, E.W, E.H, (() => { const r = new Uint8Array(E.W * E.H); for (const [x, y, l] of pts) if (l === 1) r[(y | 0) * E.W + (x | 0)] = 1; return O.dilate(r, E.W, E.H, 14); })()));
+      const r = await AutoMask.rerun(E.D, E.W, E.H, pts, fab, opts(), hint());
+      if (my !== rerunT) return;
+      Object.assign(E, { sam: r.sam, auto: r.alpha, origem: 'ia', dirty: true }); compor(); push(); painel(); render();
+    } catch (e) { toast(e.message, true); }
+    status('');
+  }
+  function refinar() { if (!E.sam) return; const r = O.finish(E.sam, E.D, E.W, E.H, fabDe(), opts()); E.auto = r.alpha; E.dirty = true; compor(); push(); render(); painel(); }
+
+  /* histórico: guarda só referências; camadas do pincel são copiadas no começo de cada pincelada */
+  function push() {
+    hist = hist.slice(0, hi + 1);
+    hist.push({ man: E.manPts.slice(), autoPts: E.autoPts, sam: E.sam, auto: E.auto, add: E.addL, del: E.delL, zona: E.zona && E.zona.slice(), sugs: E.sugs });
+    if (hist.length > 14) hist.shift(); hi = hist.length - 1; botoesHist();
+  }
+  function restaurar() { const h = hist[hi]; Object.assign(E, { manPts: h.man.slice(), autoPts: h.autoPts, sam: h.sam, auto: h.auto, addL: h.add, delL: h.del, zona: h.zona && h.zona.slice(), sugs: h.sugs, dirty: true }); compor(); botoesHist(); painel(); render(); }
+  const undo = () => { if (hi > 0) { hi--; restaurar(); } }, redo = () => { if (hi < hist.length - 1) { hi++; restaurar(); } };
+  function botoesHist() { $('undo').disabled = hi < 1; $('redo').disabled = hi >= hist.length - 1; }
+  $('undo').onclick = undo; $('redo').onclick = redo;
+
+  /* área de impressão automática: maior retângulo central coberto pelo produto */
+  function zonaAuto(M) {
+    const W = E.W, H = E.H; let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (M[y * W + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 <= x0) return null;
+    const ii = new Float64Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) { let s = 0; for (let x = 0; x < W; x++) { s += M[y * W + x] ? 1 : 0; ii[(y + 1) * (W + 1) + x + 1] = ii[y * (W + 1) + x + 1] + s; } }
+    const cov = (a, b, c, d) => (ii[d * (W + 1) + c] - ii[b * (W + 1) + c] - ii[d * (W + 1) + a] + ii[b * (W + 1) + a]) / Math.max(1, (c - a) * (d - b));
+    const bw = x1 - x0, bh = y1 - y0, eco = E.sc.tipo === 'ecobag';
+    let a = Math.round(x0 + bw * (eco ? .14 : .24)), c = Math.round(x1 - bw * (eco ? .14 : .24)), b = Math.round(y0 + bh * (eco ? .38 : .2)), d = Math.round(y1 - bh * (eco ? .1 : .28));
+    for (let k = 0; k < 400 && cov(a, b, c, d) < .985; k++) {
+      const s = { l: cov(a, b, a + 8, d), r: cov(c - 8, b, c, d), t: cov(a, b, c, b + 8), b: cov(a, d - 8, c, d) }, m = Object.keys(s).reduce((p, q) => s[p] < s[q] ? p : q);
+      if (m === 'l') a += 4; else if (m === 'r') c -= 4; else if (m === 't') b += 4; else d -= 4;
+      if (c - a < W * .1 || d - b < H * .1) break;
+    }
+    return [a / W, b / H, (c - a) / W, (d - b) / H].map((v) => Math.round(v * 1e4) / 1e4);
+  }
+  /* calibração de luz do cenário (igual a tools/gerar_mapas.py): ref, dobra, escuro */
+  function calibrar() {
+    if (!E.zona) return {};
+    const W = E.W, H = E.H, [zx, zy, zw, zh] = E.zona, x0 = Math.round(zx * W), y0 = Math.round(zy * H), x1 = Math.round((zx + zw) * W), y1 = Math.round((zy + zh) * H), w = x1 - x0, h = y1 - y0;
+    const L = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = ((y0 + y) * W + x0 + x) * 4; L[y * w + x] = .299 * E.D[j] + .587 * E.D[j + 1] + .114 * E.D[j + 2]; }
+    let low = L; for (let k = 0; k < 3; k++) low = O.box(low, w, h, 18);
+    const v = Array.from(low).sort((a, b) => a - b), ref = v[Math.floor(v.length * .75)];
+    let s = 0, s2 = 0; for (let i = 0; i < L.length; i++) { const q = (L[i] - low[i]) / Math.max(low[i], 40); s += q; s2 += q * q; }
+    const hf = Math.sqrt(Math.max(0, s2 / L.length - (s / L.length) ** 2));
+    return { ref: Math.round(ref * 10) / 10, dobra: Math.round(Math.min(90, Math.max(45, 45 + hf * 600))), escuro: ref < 110 };
+  }
+
+  /* ================= desenho ================= */
+  let raf = 0, corT = 0, corCache = null;
+  const render = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(desenhar); };
+  function desenhar() {
+    if (!E.key) return;
+    const W = E.W, H = E.H, g = $('cv').getContext('2d', { willReadFrequently: true }), D = E.D, A = E.alpha;
+    if (view === 'cor') {
+      if (!corCache || corCache.cor !== cor || corCache.A !== E.alphaVer) {
+        clearTimeout(corT);
+        g.drawImage(E.img, 0, 0);
+        corT = setTimeout(() => { const id = new ImageData(new Uint8ClampedArray(D), W, H); Cor.recolor(id.data, A, W * H, cor, { ...(E.sc.kind === 'c' ? OPT_C : OPT_G), W }); corCache = { cor, A: E.alphaVer, id }; if (view === 'cor') { g.putImageData(id, 0, 0); overlay(); } }, 30);
+      } else g.putImageData(corCache.id, 0, 0);
+      overlay(); return;
+    }
+    const id = g.createImageData(W, H), o = id.data;
+    if (view === 'orig') g.drawImage(E.img, 0, 0);
+    else if (view === 'mask') { for (let i = 0; i < W * H; i++) { const j = i * 4; o[j] = o[j + 1] = o[j + 2] = A[i]; o[j + 3] = 255; } g.putImageData(id, 0, 0); }
+    else if (view === 'duv') {
+      if (!E.review) E.review = O.review(Uint8Array.from(A, (v) => v > 127 ? 1 : 0), fabDe(), W, H);
+      const dv = E.review.doubt;
+      for (let i = 0; i < W * H; i++) {
+        const j = i * 4, a = A[i] / 255; let r = D[j] * .55, gg = D[j + 1] * .55, b = D[j + 2] * .55;
+        r += a * 40; b += a * 70;
+        if (dv[i] === 1) { r = 255; gg = 196; b = 0; } else if (dv[i] === 2) { r = 235; gg = 40; b = 60; }
+        o[j] = r; o[j + 1] = gg; o[j + 2] = b; o[j + 3] = 255;
+      }
+      g.putImageData(id, 0, 0);
+    } else {                                                   // máscara sobre a foto: magenta translúcido + contorno
+      for (let i = 0; i < W * H; i++) {
+        const j = i * 4, a = A[i] / 255 * .5; o[j] = D[j] * (1 - a) + 236 * a; o[j + 1] = D[j + 1] * (1 - a) + 30 * a; o[j + 2] = D[j + 2] * (1 - a) + 160 * a; o[j + 3] = 255;
+        const x = i % W; if (x > 0 && x < W - 1 && i > W && i < W * H - W) { const c = A[i] > 127, n = (A[i - 1] > 127) !== c || (A[i + 1] > 127) !== c || (A[i - W] > 127) !== c || (A[i + W] > 127) !== c; if (n) { o[j] = 255; o[j + 1] = 40; o[j + 2] = 150; } }
+      }
+      g.putImageData(id, 0, 0);
+    }
+    overlay();
+  }
+  let cursor = null, zDrag = null;
+  function overlay() {
+    if (!E.key) return;
+    const x = $('ov').getContext('2d'), W = E.W, H = E.H, k = 1 / Z.z; x.clearRect(0, 0, W, H);
+    if (E.zona && (E.sc.kind === 'g') && (tool === 'zona' || view !== 'orig')) {
+      const [a, b, c, d] = zDrag || E.zona; x.save(); x.lineWidth = 2.5 * k; x.setLineDash([10 * k, 7 * k]); x.strokeStyle = '#fff'; x.strokeRect(a * W, b * H, c * W, d * H); x.lineDashOffset = 8 * k; x.strokeStyle = '#873fa0'; x.strokeRect(a * W, b * H, c * W, d * H); x.restore();
+    }
+    if (view !== 'orig' && view !== 'cor') for (const p of E.autoPts) { x.beginPath(); x.arc(p[0], p[1], 4 * k, 0, 7); x.fillStyle = p[2] ? '#ffffffcc' : '#00000088'; x.fill(); }
+    for (const [px, py, l] of E.manPts) {
+      x.beginPath(); x.arc(px, py, 10 * k, 0, 7); x.fillStyle = l ? '#1f9d55' : '#d6334f'; x.fill(); x.lineWidth = 2.5 * k; x.strokeStyle = '#fff'; x.stroke();
+      x.fillStyle = '#fff'; x.font = `bold ${15 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l ? '+' : '−', px, py + .5 * k);
+    }
+    if (view === 'duv' || view === 'over') E.sugs.forEach((s, i) => { x.beginPath(); x.arc(s.x, s.y, 14 * k, 0, 7); x.fillStyle = '#e6a700'; x.fill(); x.lineWidth = 2.5 * k; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.font = `bold ${14 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, s.x, s.y + .5 * k); });
+    if (cursor && (tool === 'add' || tool === 'del')) { x.beginPath(); x.arc(cursor[0], cursor[1], +$('brush').value, 0, 7); x.lineWidth = 1.5 * k; x.strokeStyle = tool === 'add' ? '#1f9d55' : '#d6334f'; x.stroke(); }
+  }
+
+  /* ================= zoom / pan / ferramentas ================= */
+  const Z = { z: 1, tx: 0, ty: 0 };
+  function aplicaZ() { $('board').style.transform = `translate(${Z.tx}px,${Z.ty}px) scale(${Z.z})`; $('zVal').textContent = Math.round(Z.z * 100) + '%'; overlay(); }
+  function fit() { if (!E.key) return; const r = $('stage').getBoundingClientRect(); Z.z = Math.min(r.width / E.W, r.height / E.H) * .96; Z.tx = (r.width - E.W * Z.z) / 2; Z.ty = (r.height - E.H * Z.z) / 2; aplicaZ(); }
+  function zoomEm(f, cx, cy) { const r = $('stage').getBoundingClientRect(); cx = cx ?? r.width / 2; cy = cy ?? r.height / 2; const nz = Math.min(8, Math.max(.1, Z.z * f)); Z.tx = cx - (cx - Z.tx) * nz / Z.z; Z.ty = cy - (cy - Z.ty) * nz / Z.z; Z.z = nz; aplicaZ(); }
+  $('zIn').onclick = () => zoomEm(1.25); $('zOut').onclick = () => zoomEm(.8); $('zFit').onclick = fit; addEventListener('resize', fit);
+  $('stage').addEventListener('wheel', (e) => { if (!E.key) return; e.preventDefault(); const r = $('stage').getBoundingClientRect(); zoomEm(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  const pt = (e) => { const r = $('stage').getBoundingClientRect(); return [(e.clientX - r.left - Z.tx) / Z.z, (e.clientY - r.top - Z.ty) / Z.z]; };
+  function setTool(t) { tool = t; document.querySelectorAll('.tools button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); $('stage').classList.toggle('pan', t === 'mao'); overlay(); }
+  document.querySelector('.tools').onclick = (e) => { const b = e.target.closest('button'); if (b) setTool(b.dataset.t); };
+  $('brush').oninput = (e) => { $('brushV').textContent = e.target.value; overlay(); };
+
+  let drag = null, espaco = false;
+  const ov = $('ov');
+  ov.addEventListener('contextmenu', (e) => e.preventDefault());
+  ov.addEventListener('pointerdown', (e) => {
+    if (!E.key) return; ov.setPointerCapture(e.pointerId); const [x, y] = pt(e);
+    if (tool === 'mao' || espaco || e.button === 1) { drag = { t: 'pan', sx: e.clientX, sy: e.clientY, tx: Z.tx, ty: Z.ty }; return; }
+    if (x < 0 || y < 0 || x >= E.W || y >= E.H) return;
+    if (e.button === 2 || ((tool === 'pos' || tool === 'neg') && e.altKey)) {          // apaga o ponto manual mais próximo
+      let k = -1, bd = 30 / Z.z; E.manPts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; k = i; } });
+      if (k >= 0) { E.manPts.splice(k, 1); refazerPontos(); } return;
+    }
+    if (tool === 'pos' || tool === 'neg') { const X = Math.round(x), Y = Math.round(y); E.manPts.push(tool === 'pos' ? [X, Y, 1, grupoDe(X, Y)] : [X, Y, 0, -1]); overlay(); refazerPontos(); return; }
+    if (tool === 'add' || tool === 'del') { E.addL = Uint8Array.from(E.addL); E.delL = Uint8Array.from(E.delL); drag = { t: 'brush', last: [x, y] }; pinta(x, y, x, y); return; }
+    if (tool === 'zona' && E.sc.kind === 'g') { drag = { t: 'zona', x0: x, y0: y }; }
+  });
+  ov.addEventListener('pointermove', (e) => {
+    if (!E.key) return; const [x, y] = pt(e); cursor = [x, y];
+    if (!drag) { if (tool === 'add' || tool === 'del') overlay(); return; }
+    if (drag.t === 'pan') { Z.tx = drag.tx + e.clientX - drag.sx; Z.ty = drag.ty + e.clientY - drag.sy; aplicaZ(); }
+    else if (drag.t === 'brush') { pinta(drag.last[0], drag.last[1], x, y); drag.last = [x, y]; }
+    else if (drag.t === 'zona') { const a = Math.max(0, Math.min(drag.x0, x)) / E.W, b = Math.max(0, Math.min(drag.y0, y)) / E.H, c = Math.min(E.W, Math.max(drag.x0, x)) / E.W, d = Math.min(E.H, Math.max(drag.y0, y)) / E.H; zDrag = [a, b, c - a, d - b]; overlay(); }
+  });
+  const fim = () => {
+    if (!drag) return;
+    if (drag.t === 'brush') { E.dirty = true; push(); painel(); render(); }
+    if (drag.t === 'zona' && zDrag && zDrag[2] > .03 && zDrag[3] > .03) { E.zona = zDrag.map((v) => Math.round(v * 1e4) / 1e4); E.dirty = true; push(); painel(); }
+    zDrag = null; drag = null; overlay();
+  };
+  ov.addEventListener('pointerup', fim); ov.addEventListener('pointercancel', fim); ov.addEventListener('pointerleave', () => { cursor = null; overlay(); });
+
+  /* ponto positivo novo: perto da máscara = reforça a parte mais próxima; longe = parte nova (segmentada à parte) */
+  const novoGrupo = () => 1 + Math.max(0, ...E.autoPts.concat(E.manPts).map((p) => p[3] || 0));
+  function grupoDe(x, y) {
+    const pos = E.autoPts.concat(E.manPts).filter((p) => p[2] === 1);
+    if (!pos.length) return 0;
+    let perto = E.alpha[y * E.W + x] > 127;
+    if (!perto) { const R = 30; for (let yy = Math.max(0, y - R); yy < Math.min(E.H, y + R) && !perto; yy += 3) for (let xx = Math.max(0, x - R); xx < Math.min(E.W, x + R); xx += 3) if (E.alpha[yy * E.W + xx] > 127) { perto = true; break; } }
+    if (!perto) return novoGrupo();
+    let g = 0, bd = 1e9; for (const p of pos) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; g = p[3] || 0; } }
+    return g;
+  }
+  /* pincel macio; "respeitar bordas" = incluir só onde parece tecido / tirar só onde não parece */
+  function pinta(xa, ya, xb, yb) {
+    const r = +$('brush').value, smart = $('brushSmart').checked, fab = smart ? fabDe() : null, W = E.W, H = E.H, add = tool === 'add', L1 = add ? E.addL : E.delL, L2 = add ? E.delL : E.addL;
+    const n = Math.max(1, Math.ceil(Math.hypot(xb - xa, yb - ya) / (r * .3)));
+    for (let s = 0; s <= n; s++) {
+      const cx = xa + (xb - xa) * s / n, cy = ya + (yb - ya) * s / n;
+      for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(H, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(W, Math.ceil(cx + r)); x++) {
+        const d = Math.hypot(x - cx, y - cy); if (d > r) continue;
+        const i = y * W + x; let v = Math.min(1, (r - d) / (r * .3));
+        if (fab) v *= add ? O.sm(.25, .55, fab.F[i]) : 1 - O.sm(.35, .7, fab.F[i]);
+        const q = Math.round(v * 255); if (q > L1[i]) L1[i] = q; if (255 - q < L2[i]) L2[i] = 255 - q;
+      }
+    }
+    compor(); E.alphaVer = (E.alphaVer || 0) + 1; render();
+  }
+
+  /* ================= painel ================= */
+  const SW = Cor.PALETA.filter((p) => p.hex);
+  $('swatches').innerHTML = SW.map((p) => `<button type="button" title="${p.nome}" data-c="${p.hex}" style="background:${p.hex}"></button>`).join('');
+  $('swatches').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; cor = b.dataset.c; $('corLivre').value = cor; marcaCor(); if (view !== 'cor') setView('cor'); else render(); };
+  $('corLivre').oninput = (e) => { cor = e.target.value; marcaCor(); if (view !== 'cor') setView('cor'); else render(); };
+  const marcaCor = () => [...$('swatches').children].forEach((b) => b.classList.toggle('on', b.dataset.c === cor));
+  marcaCor();
+  function setView(v) { view = v; [...$('views').children].forEach((b) => b.classList.toggle('on', b.dataset.v === v)); render(); }
+  $('views').onclick = (e) => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); };
+  $('alcance').oninput = (e) => { $('alcanceV').textContent = e.target.value + ' px'; };
+  $('suav').oninput = (e) => { $('suavV').textContent = e.target.value; };
+  $('alcance').onchange = $('suav').onchange = () => refinar();
+  $('btnAuto').onclick = auto;
+  $('clrPts').onclick = () => { E.manPts = []; refazerPontos(); };
+  $('clrBrush').onclick = () => { E.addL = new Uint8Array(E.W * E.H); E.delL = new Uint8Array(E.W * E.H); E.dirty = true; compor(); push(); render(); painel(); };
+  $('sugs').onclick = (e) => {
+    const b = e.target.closest('button[data-s]'); if (!b) return; const i = +b.dataset.s, s = E.sugs[i];
+    E.sugs = E.sugs.filter((_, k) => k !== i);
+    if (b.dataset.a === 'inc') { E.manPts.push([s.x, s.y, 1, novoGrupo()]); refazerPontos(); } else { painel(); overlay(); }
+  };
+  function mostrarRelatorio() {
+    const r = $('report');
+    if (!E.key || !E.alpha.some((v) => v > 127)) { r.hidden = false; r.innerHTML = E.key ? 'Sem máscara ainda. Clique em <b>Reconhecer produto</b>.' : ''; return; }
+    if (!E.review) E.review = O.review(Uint8Array.from(E.alpha, (v) => v > 127 ? 1 : 0), fabDe(), E.W, E.H);
+    const f = E.review.faltando * 100, s = E.review.sobrando * 100, q = f + s < 1.5 ? ['ok', 'Ótima'] : f + s < 4 ? ['wa', 'Boa — confira as áreas marcadas'] : ['bd', 'Precisa de revisão'];
+    const ori = { site: 'máscara atual do site', rascunho: 'rascunho salvo', ia: 'criada pela IA', nenhuma: '' }[E.origem];
+    r.hidden = false;
+    r.innerHTML = `<span class="q ${q[0]}">${q[1]}</span> · ${ori}<br>Tecido possivelmente de fora: <b>${f.toFixed(1)}%</b> · Possível vazamento: <b>${s.toFixed(1)}%</b><br><small>Veja em “Dúvidas da IA”: amarelo = pode faltar, vermelho = pode estar sobrando.</small>`;
+  }
+  function painel() {
+    const s = E.sc; if (!s) return;
+    $('scName').textContent = s.nome; $('scMeta').textContent = `${TIPOS[s.tipo] || ''}${s.kind === 'g' ? ' · cena ' + p2(s.isNew ? s.id : s.id) : ' · ' + s.id}${s.isNew ? ' · novo' : ''}${s.deleted ? ' · marcado para excluir' : ''}`;
+    $('fNome').value = s.nome; $('fTipo').value = s.tipo === 'caneca' ? 'masculina' : s.tipo;
+    $('fTipo').disabled = s.kind === 'c'; $('btnTroca').disabled = s.kind === 'c'; $('btnDel').textContent = s.deleted ? 'Restaurar cenário' : 'Excluir cenário'; $('btnDel').disabled = s.kind === 'c';
+    $('zonaInfo').textContent = s.kind === 'c' ? 'Canecas: a geometria (posição e tamanho de cada caneca) continua a do site; aqui você ajusta a máscara de cor.' : E.zona ? `Área da estampa: ${E.zona.map((v) => Math.round(v * 100) + '%').join(' · ')}. Use a ferramenta ▭ para redesenhar.` : 'Sem área da estampa ainda: ela é criada sozinha com a máscara (ou desenhe com ▭).';
+    $('sugs').innerHTML = E.sugs.map((x, i) => `<div class="sug"><b>${i + 1}</b><span>Área branca que pode ser do produto (${x.motivo}).</span><button type="button" data-s="${i}" data-a="inc">Incluir</button><button type="button" data-s="${i}" data-a="ign">Ignorar</button></div>`).join('');
+    $('btnSalvar').disabled = !E.dirty; $('btnDesc').disabled = !s.draft && !E.dirty;
+    E.alphaVer = (E.alphaVer || 0) + 1; corCache = null;
+    if (E.samPronto || $('report').innerHTML.indexOf('spin') < 0) mostrarRelatorio();
+  }
+  $('fNome').oninput = () => { E.sc.nome = $('fNome').value; E.dirty = true; $('btnSalvar').disabled = false; };
+  $('fTipo').onchange = () => { E.sc.tipo = $('fTipo').value; E.dirty = true; $('btnSalvar').disabled = false; };
+
+  /* ================= salvar / descartar / excluir ================= */
+  const canvasBlob = (c, type, q) => new Promise((ok) => c.toBlob(ok, type, q));
+  async function maskBlob() { const c = document.createElement('canvas'); c.width = E.W; c.height = E.H; const g = c.getContext('2d'), id = g.createImageData(E.W, E.H); for (let i = 0; i < E.W * E.H; i++) { const j = i * 4; id.data[j] = id.data[j + 1] = id.data[j + 2] = E.alpha[i]; id.data[j + 3] = 255; } g.putImageData(id, 0, 0); return canvasBlob(c, 'image/webp', .96); }
+  $('btnSalvar').onclick = async () => {
+    if (!E.key) return;
+    if (!E.alpha.some((v) => v > 127)) { toast('A máscara está vazia. Crie a máscara antes de salvar.', true); return; }
+    if (E.sc.kind === 'g' && !E.zona) { toast('Desenhe a área da estampa (ferramenta ▭) antes de salvar.', true); return; }
+    busy(true, 'Salvando…');
+    const s = E.sc, rec = { ...(s.draft || {}), key: s.key, kind: s.kind, id: s.id, nome: s.nome, tipo: s.tipo, isNew: !!s.isNew, deleted: !!s.deleted, manPts: E.manPts, maskBlob: await maskBlob() };
+    if (s.kind === 'g') Object.assign(rec, { zona: E.zona }, calibrar());
+    if (E.imageBlob) Object.assign(rec, { imageBlob: E.imageBlob, thumbBlob: E.thumbBlob, imgVer: E.ver });
+    await Store.put(rec); drafts.set(s.key, rec); E.dirty = false; E.origem = 'rascunho';
+    E.sc = scene(s.key); busy(false); painel(); renderList(); toast('Cenário salvo ✓ (vai no próximo ZIP)');
+  };
+  $('btnDesc').onclick = async () => {
+    const s = E.sc; if (!s) return;
+    if (!confirm(s.isNew ? 'Apagar este cenário novo?' : 'Descartar as alterações e voltar à versão do site?')) return;
+    if (s.draft) { await Store.del(s.key); drafts.delete(s.key); }
+    if (s.isNew) { E.key = null; $('board').style.display = 'none'; $('empty').style.display = ''; renderList(); return; }
+    await abrir(s.key);
+  };
+  $('btnDel').onclick = async () => {
+    const s = E.sc; if (!s || s.kind !== 'g') return;
+    if (s.isNew) { $('btnDesc').onclick(); return; }
+    const rec = { ...(s.draft || { key: s.key, kind: 'g', id: s.id, nome: s.nome, tipo: s.tipo }), deleted: !s.deleted };
+    if (!rec.deleted && !rec.maskBlob && !rec.imageBlob) { await Store.del(s.key); drafts.delete(s.key); } else { await Store.put(rec); drafts.set(s.key, rec); }
+    E.sc = scene(s.key); painel(); renderList(); toast(rec.deleted ? 'Marcado para excluir (vale no próximo ZIP)' : 'Cenário restaurado');
+  };
+
+  /* ================= exportar ZIP ================= */
+  $('btnExport').onclick = async () => {
+    const ds = [...drafts.values()]; if (!ds.length) { toast('Nada alterado ainda.'); return; }
+    busy(true, 'Montando o pacote…');
+    try {
+      const files = [], leia = [], del = []; let mudouLista = false;
+      for (const d of ds) {
+        if (d.kind === 'c') { if (d.maskBlob) { files.push({ name: `assets/canecas/mascaras/${d.id}.webp`, data: d.maskBlob }); leia.push(`máscara da caneca "${d.nome}"`); } continue; }
+        const n = p2(d.id);
+        if (d.deleted) { del.push(`assets/cena-${n}.webp`, `assets/thumbs/cena-${n}.webp`, `assets/mascaras/cena-${n}.webp`); mudouLista = true; continue; }
+        if (d.maskBlob) files.push({ name: `assets/mascaras/cena-${n}.webp`, data: d.maskBlob });
+        if (d.imageBlob) { files.push({ name: `assets/cena-${n}.webp`, data: d.imageBlob }); if (d.thumbBlob) files.push({ name: `assets/thumbs/cena-${n}.webp`, data: d.thumbBlob }); }
+        leia.push(`${d.isNew ? 'NOVO' : 'cena'} ${n} · ${d.nome}`); mudouLista = true;
+      }
+      if (mudouLista) {
+        const lista = CENARIOS.map((c) => { const d = drafts.get('g:' + c.id); if (!d) return c; if (d.deleted) return null; return { ...c, nome: d.nome, tipo: d.tipo, zona: d.zona || c.zona, ref: d.ref ?? c.ref, dobra: d.dobra ?? c.dobra, escuro: d.escuro ?? c.escuro }; }).filter(Boolean);
+        for (const d of ds.filter((d) => d.isNew && !d.deleted).sort((a, b) => a.id - b.id)) lista.push({ id: d.id, tipo: d.tipo, nome: d.nome, zona: d.zona, ref: d.ref, dobra: d.dobra, escuro: d.escuro });
+        files.push({ name: 'data/cenarios.js', data: 'const CENARIOS=' + JSON.stringify(lista) + ';' });
+      }
+      const txt = `ALTERAÇÕES DE CENÁRIOS — ${new Date().toLocaleString('pt-BR')}\n\nCOMO PUBLICAR\n1) Descompacte este ZIP.\n2) No GitHub (repositório Mockup-2D), envie as pastas mantendo a mesma estrutura (assets/, data/): os arquivos com o mesmo nome são substituídos.\n${del.length ? '3) APAGUE do repositório estes arquivos (cenários excluídos):\n   ' + del.join('\n   ') + '\n' : ''}\nO QUE MUDOU\n - ${leia.join('\n - ')}\n`;
+      files.push({ name: 'LEIA-ALTERACOES.txt', data: txt });
+      const z = await Zip.build(files), a = document.createElement('a'); a.href = URL.createObjectURL(z); a.download = `cenarios-alterados-${new Date().toISOString().slice(0, 10)}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(`Pacote pronto: ${files.length} arquivo(s) ✓`);
+    } catch (e) { toast('Falha ao exportar: ' + e.message, true); }
+    busy(false);
+  };
+
+  /* ================= novo cenário / substituir imagem ================= */
+  let modo = 'novo';
+  const tiposOpt = Object.entries(IA.PRODUTOS).map(([k, v]) => `<option value="${k}">${v.nome}</option>`).join('');
+  $('gTipo').innerHTML = tiposOpt; $('upTipo').innerHTML = tiposOpt;
+  function abrirModal(m) {
+    modo = m; $('mTit').textContent = m === 'novo' ? 'Novo cenário' : 'Substituir a imagem deste cenário';
+    $('upTipoW').hidden = m !== 'novo'; if (m !== 'novo' && E.sc) { $('gTipo').value = E.sc.tipo; }
+    $('modal').hidden = false; $('gOpts').innerHTML = ''; $('gStatus').textContent = '';
+    if (!$('gTexto').value) $('gTexto').value = IA.promptPadrao($('gTipo').value, '');
+  }
+  $('btnNovo').onclick = () => abrirModal('novo');
+  $('btnTroca').onclick = () => abrirModal('troca');
+  $('mFechar').onclick = () => { $('modal').hidden = true; };
+  $('modal').onclick = (e) => { if (e.target === $('modal')) $('modal').hidden = true; };
+  document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; [...b.parentElement.children].forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.m-body').forEach((p) => { p.hidden = p.dataset.p !== b.dataset.m; }); };
+  $('gTipo').onchange = () => { $('upTipo').value = $('gTipo').value; };
+  $('gPrompt').onclick = async () => {
+    $('gStatus').textContent = 'A IA está escrevendo o prompt…'; $('gPrompt').disabled = true;
+    try { $('gTexto').value = await IA.criarPrompt($('gTipo').value, $('gIdeia').value.trim()); $('gStatus').textContent = 'Prompt pronto. Revise se quiser e gere as imagens.'; }
+    catch (e) { $('gTexto').value = IA.promptPadrao($('gTipo').value, $('gIdeia').value.trim()); $('gStatus').textContent = 'IA de texto indisponível; usei o prompt padrão. (' + e.message + ')'; }
+    $('gPrompt').disabled = false;
+  };
+  $('gCopiar').onclick = () => { navigator.clipboard.writeText($('gTexto').value).then(() => toast('Prompt copiado')); };
+  $('gGerar').onclick = async () => {
+    let prompt = $('gTexto').value.trim(); if (!prompt) prompt = $('gTexto').value = IA.promptPadrao($('gTipo').value, $('gIdeia').value.trim());
+    const n = +$('gN').value; $('gGerar').disabled = true; $('gStatus').textContent = `Gerando ${n} imagem(ns)… (10 a 40 s)`;
+    $('gOpts').innerHTML = Array.from({ length: n }, (_, i) => `<div class="opt" id="op${i}"><div class="spin"></div></div>`).join('');
+    let ok = 0;
+    await IA.gerar(prompt, n, (i, b, e) => {
+      const el = $('op' + i); if (!el) return;
+      if (!b) { el.innerHTML = `<span>Falhou: ${(e && e.message || '').slice(0, 80)}</span>`; return; }
+      ok++; const u = URL.createObjectURL(b); el.innerHTML = `<img src="${u}" alt="Opção ${i + 1}"><button class="btn primary use" type="button">Usar esta</button>`;
+      el.querySelector('.use').onclick = () => usarImagem(b, $('gTipo').value);
+    });
+    $('gStatus').textContent = ok ? 'Escolha uma opção. Dica: prefira a que mostra o produto inteiro, sem nada na frente.' : 'Nenhuma imagem foi gerada.'; $('gGerar').disabled = false;
+  };
+  const drop = $('drop');
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); }; drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) usarImagem(f, $('upTipo').value); };
+  $('upFile').onchange = (e) => { const f = e.target.files[0]; if (f) usarImagem(f, $('upTipo').value); e.target.value = ''; };
+
+  /* toda foto vira quadrado 1254x1254 (padrão dos cenários) + miniatura 360 */
+  async function usarImagem(blob, tipo) {
+    $('modal').hidden = true; busy(true, 'Preparando a imagem…');
+    try {
+      const img = await loadImg(URL.createObjectURL(blob)), S = 1254, s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas'); c.width = c.height = S;
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, S, S);
+      const imageBlob = await canvasBlob(c, 'image/webp', .92), t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(c, 0, 0, 360, 360);
+      const thumbBlob = await canvasBlob(t, 'image/webp', .85), ver = 'v' + Date.now();
+      if (modo === 'novo') {
+        const id = nextId(), key = 'n:' + id, rec = { key, kind: 'g', id, isNew: true, tipo, nome: `${IA.PRODUTOS[tipo].nome} · Cenário ${p2(id)}`, imageBlob, thumbBlob, imgVer: ver, manPts: [] };
+        await Store.put(rec); drafts.set(key, rec); renderList(); await abrir(key);
+      } else {
+        const key = E.key; await abrir(key);
+        Object.assign(E, { imageBlob, thumbBlob, ver, zona: null, auto: null, sam: null, fab: null, autoPts: [], manPts: [], sugs: [] });
+        const im2 = await loadImg(URL.createObjectURL(imageBlob)), g2 = E.img.getContext('2d', { willReadFrequently: true }); g2.drawImage(im2, 0, 0, E.W, E.H); E.D = g2.getImageData(0, 0, E.W, E.H).data;
+        E.dirty = true; E.addL = new Uint8Array(E.W * E.H); E.delL = new Uint8Array(E.W * E.H); compor(); push(); painel(); render(); prepararIA();
+      }
+      E.autoQuandoPronto = true; busy(false); toast('Imagem pronta. A máscara será criada assim que a IA terminar de ler a foto.');
+      if (E.samPronto) { E.autoQuandoPronto = false; auto(); }
+    } catch (e) { busy(false); toast(e.message, true); }
+  }
+
+  /* ================= teclado ================= */
+  addEventListener('keydown', (e) => {
+    const t = e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
+    const k = e.key.toLowerCase(), m = e.ctrlKey || e.metaKey;
+    if (m && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (m && k === 'y') { e.preventDefault(); redo(); return; }
+    if (m && k === 's') { e.preventDefault(); if (!$('btnSalvar').disabled) $('btnSalvar').onclick(); return; }
+    if (k === ' ') { espaco = true; $('stage').classList.add('pan'); e.preventDefault(); return; }
+    const mapa = { h: 'mao', p: 'pos', n: 'neg', b: 'add', e: 'del', r: 'zona' }; if (mapa[k]) setTool(mapa[k]);
+    if (k === '+' || k === '=') zoomEm(1.25); if (k === '-') zoomEm(.8); if (k === '0') fit();
+    if (k === '1') setView('over'); if (k === '2') setView('cor'); if (k === '3') setView('duv'); if (k === '4') setView('mask'); if (k === '5') setView('orig');
+  });
+  addEventListener('keyup', (e) => { if (e.key === ' ') { espaco = false; $('stage').classList.toggle('pan', tool === 'mao'); } });
+  addEventListener('beforeunload', (e) => { if (E.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ================= login e início ================= */
+  async function iniciar(quem) {
+    $('gate').hidden = true; $('app').hidden = false;
+    $('who').textContent = quem || 'Modo local (login desativado)'; $('who').classList.toggle('local', !quem);
+    try { for (const d of await Store.all()) drafts.set(d.key, d); } catch (e) { toast('Rascunhos indisponíveis neste navegador', true); }
+    $('board').style.display = 'none'; setTool('pos'); renderList();
+    if (!window.crossOriginIsolated) console.info('IA em 1 núcleo (sem isolamento de origem).');
+  }
+  const addScript = (src) => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('Não carregou ' + src)); document.head.appendChild(s); });
+  (async () => {
+    if (!C.firebase) return iniciar(null);
+    $('gate').hidden = false;
+    try {
+      await addScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+      await addScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');
+      firebase.initializeApp(C.firebase); const auth = firebase.auth();
+      $('gateBtn').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => { $('gateMsg').textContent = 'Não foi possível entrar: ' + e.message; });
+      auth.onAuthStateChanged((u) => {
+        if (!u) { $('gate').hidden = false; $('app').hidden = true; return; }
+        const ok = C.admins.map((x) => x.toLowerCase()).includes((u.email || '').toLowerCase());
+        if (!ok) { $('gateMsg').textContent = `A conta ${u.email} não é administradora.`; $('gateBtn').textContent = 'Entrar com outra conta'; auth.signOut(); return; }
+        iniciar(u.email);
+      });
+    } catch (e) { $('gateMsg').textContent = 'Falha ao carregar o login: ' + e.message; }
+  })();
+})();
