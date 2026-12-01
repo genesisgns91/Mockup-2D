@@ -103,7 +103,7 @@
     </div>
     <div class="cutbox" id="cutBox" hidden>
       <div class="cut-head"><b>🎨 Cena sem fundo</b><span>Escolha o fundo e o lado da caneca</span></div>
-      <div class="seg" id="bgTabs" role="tablist" aria-label="Tipo de fundo"><button type="button" role="tab" data-t="color">Cor</button><button type="button" role="tab" data-t="effect">Efeitos</button><button type="button" role="tab" data-t="image">Imagem</button></div>
+      <div class="seg" id="bgTabs" role="tablist" aria-label="Tipo de fundo"><button type="button" role="tab" data-t="orig" hidden>Original</button><button type="button" role="tab" data-t="color">Cor</button><button type="button" role="tab" data-t="effect">Efeitos</button><button type="button" role="tab" data-t="image">Imagem</button></div>
       <div class="bgpane" data-p="color"><div class="swatches" id="swatches"></div>
         <label class="colorpick"><input type="color" id="customColor" value="#f9dce6"><span>Escolher outra cor</span><i id="customHex">#F9DCE6</i></label></div>
       <div class="bgpane" data-p="effect" hidden><div class="effects" id="effects"></div></div>
@@ -203,6 +203,7 @@
 <dialog id="dlg"><div class="dh"><b>Projetos e estampas</b><button class="btn ghost sm" id="dx" type="button">Fechar</button></div><div id="dtabs"><button data-t="p" type="button">Projetos salvos</button><button data-t="e" type="button">Minhas estampas</button></div><div id="dbody"></div></dialog>
 <script src="data/cenarios.js"></script>
 <script src="data/canecas.js"></script>
+<script src="data/canecas-ajustes.js"></script>
 <script src="js/util.js"></script>
 <script src="js/cor.js"></script>
 <script src="js/fundo.js"></script>

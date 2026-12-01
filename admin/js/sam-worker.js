@@ -74,7 +74,13 @@ self.onmessage = async (ev) => {
       });
       const masks = out.masks, iou = out.iou_predictions.data, k0 = masks.dims[1];
       let k = 0; for (let i = 1; i < k0; i++) if (iou[i] > iou[k]) k = i;
-      const sz = IH * IW, logits = masks.data.slice(k * sz, (k + 1) * sz);
+      const sz = IH * IW;
+      if (m.todas) {                                           // todas as opções (do recorte mais justo ao mais amplo)
+        const all = [], tr = [];
+        for (let i = 0; i < k0; i++) { const l = masks.data.slice(i * sz, (i + 1) * sz); all.push({ logits: l, iou: iou[i] }); tr.push(l.buffer); }
+        return post({ t: 'masks', id: m.id, all }, tr);
+      }
+      const logits = masks.data.slice(k * sz, (k + 1) * sz);
       const lsz = 256 * 256, low = out.low_res_masks.data.slice(k * lsz, (k + 1) * lsz);
       return post({ t: 'mask', id: m.id, logits, low, iou: iou[k] }, [logits.buffer, low.buffer]);
     }

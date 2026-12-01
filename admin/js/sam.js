@@ -63,10 +63,15 @@ const Sam = (() => {
   }
 
   /* points: [[x,y,1|0],…] em pixels da imagem → logits Float32Array(W*H) (positivo = produto) */
-  async function segment(points) {
+  async function segment(points, todas) {
     const { W, H, s } = cur;
-    const r = await call({ t: 'decode', points: points.map(([x, y, l]) => [x * s, y * s, l]) });
-    const w = Math.round(W * s), h = Math.round(H * s), L = r.logits, out = new Float32Array(W * H);
+    const r = await call({ t: 'decode', todas: !!todas, points: points.map(([x, y, l]) => [x * s, y * s, l]) });
+    if (todas) return r.all.map((m) => ({ logits: amostra(m.logits), iou: m.iou }));
+    return { logits: amostra(r.logits), iou: r.iou };
+  }
+  function amostra(L) {
+    const { W, H, s } = cur;
+    const w = Math.round(W * s), h = Math.round(H * s), out = new Float32Array(W * H);
     // reamostragem bilinear da área útil (w x h dentro de 1024x684) para o tamanho da imagem
     const fx = w / W, fy = h / H;
     for (let y = 0; y < H; y++) {
@@ -77,7 +82,7 @@ const Sam = (() => {
         out[y * W + x] = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
       }
     }
-    return { logits: out, iou: r.iou };
+    return out;
   }
   return { init, setImage, segment, get size() { return { W: cur.W, H: cur.H }; } };
 })();

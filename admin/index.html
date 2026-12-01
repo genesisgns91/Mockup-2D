@@ -74,6 +74,15 @@
     <aside class="panel" id="panel">
       <div class="sc-head"><div class="sc-name" id="scName">—</div><div class="sc-meta" id="scMeta"></div></div>
 
+      <section class="card" id="cardRecorte">
+        <h3>✂ Separar do fundo</h3>
+        <p class="hint" id="rcInfo"></p>
+        <p class="hint">Use <b>＋ Ponto produto</b> no que deve ficar e <b>－ Ponto fora</b> no que vira fundo; os pincéis fazem retoques. Botão direito apaga um ponto.</p>
+        <button class="btn ghost wide" id="rcAuto" type="button">✨ Reconhecer automaticamente</button>
+        <div class="report" id="rcRel"></div>
+        <div class="btns" style="margin-top:10px"><button class="btn ghost" id="rcCancelar" type="button">Cancelar</button><button class="btn primary" id="rcAplicar" type="button">Aplicar recorte</button></div>
+      </section>
+
       <section class="card">
         <h3>Máscara inteligente</h3>
         <p class="hint">A IA reconhece o produto, confere a cor do tecido, corrige o que faltou ou sobrou e completa até a borda real.</p>
@@ -128,6 +137,7 @@
         <label class="field">Tipo <select id="fTipo"><option value="masculina">Camiseta masculina</option><option value="feminina">Camiseta feminina</option><option value="ecobag">Ecobag</option><option value="dupla">Dupla</option></select></label>
         <p class="hint" id="zonaInfo"></p>
         <div class="btns">
+          <button class="btn ghost" id="btnSeparar" type="button" style="flex-basis:100%">✂ Separar do fundo</button>
           <button class="btn ghost" id="btnTroca" type="button">Substituir imagem</button>
           <button class="btn danger" id="btnDel" type="button">Excluir cenário</button>
         </div>
@@ -207,6 +217,7 @@
 
 <script src="../data/cenarios.js"></script>
 <script src="../data/canecas.js"></script>
+<script src="../data/canecas-ajustes.js"></script>
 <script src="../js/cor.js"></script>
 <script src="../js/fundo.js"></script>
 <script src="js/config.js"></script>

@@ -66,6 +66,12 @@ Endereço: https://genesisgns91.github.io/Mockup-2D/admin/
   No site, além dos fundos criados no admin, o cliente pode criar o próprio fundo: cor lisa, gradiente (2 cores,
   vertical/horizontal/diagonal/radial) ou uma imagem dele (fica só no navegador dele; nada é enviado).
   assets/cena-XX.webp continua sendo a foto com o fundo principal (miniatura e compatibilidade).
+- SEPARAR DO FUNDO (cenários existentes, camisetas/ecobags e canecas): a IA propõe o que fica (pessoa + produto, ou só
+  as canecas); você corrige com pontos +/− e pincéis e clica em Aplicar. Nada muda de lugar: a área da estampa, a
+  geometria das canecas e a máscara de cor continuam valendo. Camisetas viram cenário recortado com o fundo
+  "Original" (a foto de antes) + os que você criar. Canecas ganham no site a aba de fundo "Original" (padrão) além de
+  Cor/Efeitos/Imagem. Arquivos: assets/canecas/recortes/<cena>.png e data/canecas-ajustes.js (gerado pelo admin;
+  o data/canecas.js original não é alterado).
 - Salvar guarda o cenário como rascunho NESTE navegador (selo "● não publicado").
 - PUBLICAR NO SITE: envia tudo o que foi salvo direto para o repositório, num único commit (imagens, máscaras,
   data/cenarios.js e exclusões). O GitHub Pages atualiza o site sozinho em 1 a 3 minutos.

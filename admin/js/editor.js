@@ -12,8 +12,13 @@
   const BASE = [
     ...CENARIOS.map((c) => ({ key: 'g:' + c.id, kind: 'g', id: c.id, nome: c.nome, tipo: c.tipo, zona: c.zona, ref: c.ref, dobra: c.dobra, escuro: c.escuro,
       recorte: !!c.recorte, fundos: c.fundos || null, v: c.v || 0, src: `../assets/cena-${p2(c.id)}.webp` + (c.v ? '?v=' + c.v : ''), thumb: `../assets/thumbs/cena-${p2(c.id)}.webp` + (c.v ? '?v=' + c.v : ''), mask: `../assets/mascaras/cena-${p2(c.id)}.webp` + (c.v ? '?v=' + c.v : '') })),
-    ...Object.entries(CANECAS_SCENES).map(([k, s]) => ({ key: 'c:' + k, kind: 'c', id: k, nome: s.name, tipo: 'caneca', mugs: s.mugs, tema: (CANECAS_META[k] || {}).theme,
-      src: '../' + s.src, thumb: '../' + ((CANECAS_META[k] || {}).thumb || s.src), mask: '../' + s.src.replace('assets/canecas/', 'assets/canecas/mascaras/').replace(/\.\w+$/, '.webp') })),
+    ...Object.entries(CANECAS_SCENES).map(([k, s]) => {
+      const vq = s.v ? '?v=' + s.v : '', fo = s.fundoOriginal || null;
+      return { key: 'c:' + k, kind: 'c', id: k, nome: s.name, tipo: 'caneca', mugs: s.mugs, tema: (CANECAS_META[k] || {}).theme, v: s.v || 0,
+        nativaSemFundo: !!s.cutout && !fo, fundoOriginal: fo, recorteSrc: fo ? '../' + s.src + vq : null,
+        src: '../' + (fo || s.src) + vq, thumb: '../' + ((CANECAS_META[k] || {}).thumb || s.src),
+        mask: '../' + (s.mask || s.src.replace('assets/canecas/', 'assets/canecas/mascaras/').replace(/\.\w+$/, '.webp')) + vq };
+    }),
   ];
   let drafts = new Map();
   const scene = (key) => { const b = BASE.find((x) => x.key === key), d = drafts.get(key); if (!b && !d) return null; return { ...(b || {}), ...(d || {}), base: b || null, draft: d || null }; };
@@ -69,6 +74,11 @@
       Object.assign(E, { key, sc: s, img: c, W, H, D: g.getImageData(0, 0, W, H).data, fab: null, autoPts: [], manPts: (s.draft && s.draft.manPts) || [], sam: null, auto: null,
         addL: new Uint8Array(W * H), delL: new Uint8Array(W * H), alpha: new Uint8Array(W * H), sugs: [], zona: s.zona ? s.zona.slice() : null, dirty: false, origem: 'nenhuma',
         imageBlob: (s.draft && s.draft.imageBlob) || null, thumbBlob: (s.draft && s.draft.thumbBlob) || null, ver: (s.draft && s.draft.imgVer) || 'orig', samPronto: false, review: null });
+      E.camada = 'mascara'; E.rc = null; E.mugRecorte = null; E.mugRecMudou = false; $('panel').classList.remove('rc');
+      if (s.kind === 'c' && (s.draft && s.draft.mugCutBlob || s.recorteSrc)) {      // caneca já separada do fundo: carrega o recorte
+        const ci = await loadImg(s.draft && s.draft.mugCutBlob ? urlOf('u' + key, s.draft.mugCutBlob) : s.recorteSrc).catch(() => null);
+        if (ci) { const cc = document.createElement('canvas'); cc.width = W; cc.height = H; const cg = cc.getContext('2d', { willReadFrequently: true }); cg.drawImage(ci, 0, 0, W, H); const cd = cg.getImageData(0, 0, W, H).data; E.mugRecorte = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) E.mugRecorte[i] = cd[i * 4 + 3]; }
+      }
       E.recorte = null; E.fundos = null; E.cutOrig = null; E.modelo = null; E.arrastando = false; if (tool === 'ajuste') tool = 'pos';
       if (cut) {
         const fs = [];
@@ -365,6 +375,14 @@
     if (!E.key) return;
     const W = E.W, H = E.H, g = $('cv').getContext('2d', { willReadFrequently: true }), D = E.D, A = E.alpha;
     if (E.arrastando || tool === 'ajuste') { g.clearRect(0, 0, W, H); g.drawImage(E.img, 0, 0); overlay(); return; }
+    if (E.camada === 'recorte') {                              // o que fica: normal + contorno verde; o resto escurecido
+      const id = g.createImageData(W, H), o = id.data, R = E.rc.A;
+      for (let i = 0; i < W * H; i++) {
+        const j = i * 4, a = R[i] / 255; o[j] = D[j] * a + (D[j] * .28 + 20) * (1 - a); o[j + 1] = D[j + 1] * a + (D[j + 1] * .28 + 20) * (1 - a); o[j + 2] = D[j + 2] * a + (D[j + 2] * .28 + 30) * (1 - a); o[j + 3] = 255;
+        const x = i % W; if (x > 0 && x < W - 1 && i > W && i < W * H - W) { const c = R[i] > 127; if ((R[i - 1] > 127) !== c || (R[i + 1] > 127) !== c || (R[i - W] > 127) !== c || (R[i + W] > 127) !== c) { o[j] = 40; o[j + 1] = 220; o[j + 2] = 120; } }
+      }
+      g.putImageData(id, 0, 0); overlay(); return;
+    }
     if (view === 'cor') {
       if (!corCache || corCache.cor !== cor || corCache.A !== E.alphaVer) {
         clearTimeout(corT);
@@ -400,6 +418,13 @@
     if (!E.key) return;
     const x = $('ov').getContext('2d'), W = E.W, H = E.H, k = 1 / Z.z; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W + 2 * PAD, H + 2 * PAD); x.setTransform(1, 0, 0, 1, PAD, PAD);
     if (tool === 'ajuste' && E.recorte) { caixaAjuste(x, k); return; }
+    if (E.camada === 'recorte') {
+      if (E.rc.box) { const b = E.rc.box; x.save(); x.setLineDash([8 * k, 6 * k]); x.lineWidth = 2 * k; x.strokeStyle = '#28dc78aa'; x.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); x.restore(); }
+      for (const p of E.rc.autoPts) { x.beginPath(); x.arc(p[0], p[1], 4 * k, 0, 7); x.fillStyle = '#ffffffcc'; x.fill(); }
+      for (const [px, py, l] of E.rc.pts) { x.beginPath(); x.arc(px, py, 10 * k, 0, 7); x.fillStyle = l ? '#1f9d55' : '#d6334f'; x.fill(); x.lineWidth = 2.5 * k; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.font = `bold ${15 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l ? '+' : '−', px, py + .5 * k); }
+      if (cursor && (tool === 'add' || tool === 'del')) { x.beginPath(); x.arc(cursor[0], cursor[1], +$('brush').value, 0, 7); x.lineWidth = 1.5 * k; x.strokeStyle = tool === 'add' ? '#1f9d55' : '#d6334f'; x.stroke(); }
+      return;
+    }
     if (E.zona && (E.sc.kind === 'g') && (tool === 'zona' || view !== 'orig')) {
       const [a, b, c, d] = zDrag || E.zona; x.save(); x.lineWidth = 2.5 * k; x.setLineDash([10 * k, 7 * k]); x.strokeStyle = '#fff'; x.strokeRect(a * W, b * H, c * W, d * H); x.lineDashOffset = 8 * k; x.strokeStyle = '#873fa0'; x.strokeRect(a * W, b * H, c * W, d * H); x.restore();
     }
@@ -420,7 +445,7 @@
   $('zIn').onclick = () => zoomEm(1.25); $('zOut').onclick = () => zoomEm(.8); $('zFit').onclick = fit; addEventListener('resize', fit);
   $('stage').addEventListener('wheel', (e) => { if (!E.key) return; e.preventDefault(); const r = $('stage').getBoundingClientRect(); zoomEm(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   const pt = (e) => { const r = $('stage').getBoundingClientRect(); return [(e.clientX - r.left - Z.tx) / Z.z, (e.clientY - r.top - Z.ty) / Z.z]; };
-  function setTool(t) { if (t === 'ajuste' && !E.recorte) { toast('O ajuste de modelo e fundo é para cenários recortados (imagem sem fundo).', true); return; } tool = t; ov.style.cursor = ''; document.querySelectorAll('.tools button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); $('stage').classList.toggle('pan', t === 'mao'); overlay(); }
+  function setTool(t) { if (E.camada === 'recorte' && (t === 'zona' || t === 'ajuste')) { toast('Termine o recorte (Aplicar ou Cancelar) antes de usar esta ferramenta.'); return; } if (t === 'ajuste' && !E.recorte) { toast('O ajuste de modelo e fundo é para cenários recortados (imagem sem fundo).', true); return; } tool = t; ov.style.cursor = ''; document.querySelectorAll('.tools button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); $('stage').classList.toggle('pan', t === 'mao'); overlay(); }
   document.querySelector('.tools').onclick = (e) => { const b = e.target.closest('button'); if (b) setTool(b.dataset.t); };
   $('brush').oninput = (e) => { $('brushV').textContent = e.target.value; overlay(); };
 
@@ -432,6 +457,12 @@
     if (tool === 'mao' || espaco || e.button === 1) { drag = { t: 'pan', sx: e.clientX, sy: e.clientY, tx: Z.tx, ty: Z.ty }; return; }
     if (tool === 'ajuste') { if (E.recorte) iniciaAjuste(x, y); return; }
     if (x < 0 || y < 0 || x >= E.W || y >= E.H) return;
+    if (E.camada === 'recorte') {
+      if (e.button === 2 || ((tool === 'pos' || tool === 'neg') && e.altKey)) { let k = -1, bd = 30 / Z.z; E.rc.pts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; k = i; } }); if (k >= 0) { E.rc.pts.splice(k, 1); rcRefazer(); } return; }
+      if (tool === 'pos' || tool === 'neg') { E.rc.pts.push([Math.round(x), Math.round(y), tool === 'pos' ? 1 : 0]); overlay(); rcRefazer(); return; }
+      if (tool === 'add' || tool === 'del') { E.rc.add = Uint8Array.from(E.rc.add); E.rc.del = Uint8Array.from(E.rc.del); drag = { t: 'brush', last: [x, y] }; pinta(x, y, x, y); return; }
+      return;
+    }
     if (e.button === 2 || ((tool === 'pos' || tool === 'neg') && e.altKey)) {          // apaga o ponto manual mais próximo
       let k = -1, bd = 30 / Z.z; E.manPts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; k = i; } });
       if (k >= 0) { E.manPts.splice(k, 1); refazerPontos(); } return;
@@ -451,7 +482,7 @@
   const fim = () => {
     if (!drag) return;
     if (drag.t === 'ajuste') { fimAjuste(); drag = null; overlay(); return; }
-    if (drag.t === 'brush') { E.dirty = true; push(); painel(); render(); }
+    if (drag.t === 'brush') { if (E.camada === 'recorte') { rcRelatorio(); render(); } else { E.dirty = true; push(); painel(); render(); } }
     if (drag.t === 'zona' && zDrag && zDrag[2] > .03 && zDrag[3] > .03) { E.zona = zDrag.map((v) => Math.round(v * 1e4) / 1e4); E.dirty = true; push(); painel(); }
     zDrag = null; drag = null; overlay();
   };
@@ -470,7 +501,8 @@
   }
   /* pincel macio; "respeitar bordas" = incluir só onde parece tecido / tirar só onde não parece */
   function pinta(xa, ya, xb, yb) {
-    const r = +$('brush').value, smart = $('brushSmart').checked, fab = smart ? fabDe() : null, W = E.W, H = E.H, add = tool === 'add', L1 = add ? E.addL : E.delL, L2 = add ? E.delL : E.addL;
+    const rcm = E.camada === 'recorte', r = +$('brush').value, smart = $('brushSmart').checked && !rcm, fab = smart ? fabDe() : null, W = E.W, H = E.H, add = tool === 'add',
+      L1 = rcm ? (add ? E.rc.add : E.rc.del) : (add ? E.addL : E.delL), L2 = rcm ? (add ? E.rc.del : E.rc.add) : (add ? E.delL : E.addL);
     const n = Math.max(1, Math.ceil(Math.hypot(xb - xa, yb - ya) / (r * .3)));
     for (let s = 0; s <= n; s++) {
       const cx = xa + (xb - xa) * s / n, cy = ya + (yb - ya) * s / n;
@@ -481,8 +513,96 @@
         const q = Math.round(v * 255); if (q > L1[i]) L1[i] = q; if (255 - q < L2[i]) L2[i] = 255 - q;
       }
     }
-    compor(); E.alphaVer = (E.alphaVer || 0) + 1; render();
+    if (rcm) rcCompor(); else { compor(); E.alphaVer = (E.alphaVer || 0) + 1; } render();
   }
+
+  /* ================= separar do fundo (camada de recorte) ================= */
+  /* Transforma um cenário existente em recorte SEM mudar nada de lugar: o produto (e a pessoa, a mão, a mesa… o que
+     você decidir manter) continua exatamente onde estava, então a área da estampa / a geometria das canecas e a
+     máscara de cor continuam valendo. Só o fundo passa a ser trocável. */
+  function rcCompor() { const N = E.W * E.H, A = E.rc.A, a = E.rc.auto, ad = E.rc.add, de = E.rc.del; for (let i = 0; i < N; i++) { let v = a ? a[i] : 0; const d = 255 - de[i]; if (d < v) v = d; if (ad[i] > v) v = ad[i]; A[i] = v; } }
+  function rcEntrar() {
+    if (!E.key) return;
+    if (E.sc.kind === 'g' && E.recorte) { toast('Este cenário já é um recorte: troque o fundo no painel “Fundos do cenário”.'); return; }
+    if (E.sc.nativaSemFundo) { toast('Esta cena de caneca já é sem fundo.'); return; }
+    if (E.dirty && !confirm('Salve antes? As alterações da máscara continuam, mas é mais seguro salvar antes de separar do fundo. Continuar mesmo assim?')) return;
+    const N = E.W * E.H;
+    E.rc = { pts: [], autoPts: [], box: null, auto: E.mugRecorte ? Uint8Array.from(E.mugRecorte) : null, add: new Uint8Array(N), del: new Uint8Array(N), A: new Uint8Array(N) };
+    rcCompor(); E.camada = 'recorte'; $('panel').classList.add('rc'); if (!['pos', 'neg', 'add', 'del', 'mao'].includes(tool)) setTool('pos');
+    $('rcInfo').textContent = E.sc.kind === 'c' ? 'Escolha o que fica: as canecas (e, se quiser, a mesa, a mão…). A geometria da arte não muda.' : 'Escolha o que fica: a pessoa com o produto (ou só o produto). A área da estampa não muda.';
+    rcRelatorio(); render();
+    if (!E.rc.auto) rcAuto();
+  }
+  function rcSair() { E.camada = 'mascara'; E.rc = null; $('panel').classList.remove('rc'); painel(); render(); }
+  function rcRelatorio() {
+    if (!E.rc) return; let n = 0; for (const v of E.rc.A) if (v > 127) n++;
+    $('rcRel').textContent = n ? `Fica ${Math.round(100 * n / E.rc.A.length)}% da foto. Verde = fica; escurecido = vira fundo trocável.` : 'Nada selecionado ainda.';
+    $('rcAplicar').disabled = !n;
+  }
+  async function rcAuto() {
+    if (!(await iaPronta())) return;
+    const W = E.W, H = E.H, N = W * H, prod = Uint8Array.from(E.alpha, (v) => v > 127 ? 1 : 0);
+    let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let i = 0; i < N; i++) if (prod[i]) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) { toast('Crie a máscara do produto antes (ela guia o recorte).', true); return; }
+    busy(true, 'IA separando do fundo…');
+    try {
+      // pontos dentro do produto (espalhados) + caixa em volta: na camiseta a caixa sobe para pegar a pessoa inteira
+      const core = O.erode(prod, W, H, 10), pts = [], sep = Math.max(60, Math.sqrt((x1 - x0) * (y1 - y0)) * .25);
+      for (let y = y0; y <= y1 && pts.length < 6; y += 23) for (let x = x0; x <= x1 && pts.length < 6; x += 23) if (core[y * W + x] && pts.every((p) => Math.hypot(p[0] - x, p[1] - y) > sep)) pts.push([x, y, 1]);
+      const bw = x1 - x0, bh = y1 - y0, caneca = E.sc.kind === 'c';
+      const box = caneca ? [Math.max(0, x0 - bw * .08), Math.max(0, y0 - bh * .08), Math.min(W - 1, x1 + bw * .08), Math.min(H - 1, y1 + bh * .08)]
+        : [Math.max(0, x0 - bw * .5), Math.max(0, y0 - bh * 1.1), Math.min(W - 1, x1 + bw * .5), H - 1];
+      E.rc.autoPts = pts; E.rc.box = box;
+      await rcRefazer(true);
+    } catch (e) { toast(e.message, true); }
+    busy(false);
+  }
+  async function rcRefazer(silencioso) {
+    if (!(await iaPronta())) return;
+    const W = E.W, H = E.H, rc = E.rc, P = rc.autoPts.concat(rc.pts);
+    if (!P.some((p) => p[2] === 1)) { rc.auto = null; rcCompor(); rcRelatorio(); render(); return; }
+    if (!silencioso) status('Atualizando o recorte…');
+    const pts = P.concat(rc.box ? [[rc.box[0], rc.box[1], 2], [rc.box[2], rc.box[3], 3]] : []);
+    // entre as opções da IA, fica a MAIS COMPLETA que contém o produto inteiro (ex.: a pessoa toda, não só a camiseta),
+    // sem tomar a foto inteira. Com pontos manuais, vale a opção que a IA julga melhor (ela segue seus pontos).
+    let M;
+    if (!rc.pts.length) {
+      const ops = await Sam.segment(pts, true), N = W * H, prodN = E.alpha.reduce((n, v) => n + (v > 127 ? 1 : 0), 0);
+      const boxA = rc.box ? (rc.box[2] - rc.box[0]) * (rc.box[3] - rc.box[1]) : N;
+      let best = null;
+      for (const o of ops) {
+        const B = O.toBin(o.logits); let area = 0, dentro = 0; for (let i = 0; i < N; i++) if (B[i]) { area++; if (E.alpha[i] > 127) dentro++; }
+        const ok = dentro >= prodN * .9 && area <= boxA * .85 && o.iou > .5;
+        const sc = ok ? area : -1e9 + o.iou;
+        if (!best || sc > best.sc) best = { B, sc };
+      }
+      M = best.B;
+    } else M = O.toBin((await Sam.segment(pts)).logits);
+    for (let i = 0; i < M.length; i++) if (E.alpha[i] > 127) M[i] = 1;          // o produto sempre fica
+    rc.auto = O.finish(M, E.D, W, H, null, { alcance: 0, suavidade: 2, produtos: 1 }).alpha;
+    rcCompor(); rcRelatorio(); render(); if (!silencioso) status('');
+  }
+  async function rcAplicar() {
+    const W = E.W, H = E.H, A = Uint8Array.from(E.rc.A);
+    if (E.sc.kind === 'c') {                                   // caneca: o site já sabe trocar fundo de cena recortada
+      E.mugRecorte = A; E.mugRecMudou = true; E.dirty = true; rcSair();
+      toast('Recorte aplicado ✓ Salve e publique: no site, esta cena ganha a opção de fundo (Original, cores, efeitos, imagem).'); return;
+    }
+    busy(true, 'Aplicando o recorte…');
+    // foto original vira o fundo "Original" (mesma posição, então nada muda até o cliente escolher outro fundo)
+    const oc = document.createElement('canvas'); oc.width = W; oc.height = H; oc.getContext('2d').drawImage(E.img, 0, 0);
+    const cut = document.createElement('canvas'); cut.width = W; cut.height = H; const cg = cut.getContext('2d', { willReadFrequently: true }); cg.drawImage(oc, 0, 0);
+    const id = cg.getImageData(0, 0, W, H); for (let i = 0; i < W * H; i++) id.data[i * 4 + 3] = Math.min(id.data[i * 4 + 3], A[i]); cg.putImageData(id, 0, 0);
+    const bgBlob = await canvasBlob(oc, 'image/webp', .92), im = await loadImg(URL.createObjectURL(bgBlob));
+    const orig = document.createElement('canvas'); orig.width = W; orig.height = H; orig.getContext('2d').drawImage(cut, 0, 0);
+    Object.assign(E, { cutOrig: orig, cutOrigBlob: await canvasBlob(orig, 'image/png'), modelo: { x: 0, y: 0, w: W }, cutMudou: true, img: document.createElement('canvas') });
+    E.img.width = W; E.img.height = H;
+    const fundos = [{ id: 'f1', nome: 'Original', img: true, _im: im, bgBlob, cor: '#d9d2cb', bx: 0, by: 0, bw: W, desfoque: 0, sombra: 0 }, { ...fundoPadrao(2), nome: 'Sem fundo' }];
+    rcSair(); prepararRecorte(cut, null, fundos);
+    E.ver = 'r' + Date.now(); E.dirty = true; compor(); push(); painel(); render(); prepararIA(); busy(false);
+    toast('Recorte aplicado ✓ O fundo “Original” mantém a foto como era. Crie outros fundos no painel e salve.');
+  }
+  $('btnSeparar').onclick = rcEntrar; $('rcAuto').onclick = rcAuto; $('rcAplicar').onclick = rcAplicar; $('rcCancelar').onclick = rcSair;
 
   /* ================= painel ================= */
   const SW = Cor.PALETA.filter((p) => p.hex);
@@ -517,6 +637,8 @@
     const s = E.sc; if (!s) return;
     $('scName').textContent = s.nome; $('scMeta').textContent = `${TIPOS[s.tipo] || ''}${s.kind === 'g' ? ' · cena ' + p2(s.isNew ? s.id : s.id) : ' · ' + s.id}${s.isNew ? ' · novo' : ''}${s.deleted ? ' · marcado para excluir' : ''}`;
     $('fNome').value = s.nome; $('fTipo').value = s.tipo === 'caneca' ? 'masculina' : s.tipo;
+    $('btnSeparar').disabled = (s.kind === 'g' && !!E.recorte) || !!s.nativaSemFundo;
+    $('btnSeparar').textContent = s.kind === 'c' && E.mugRecorte ? '✂ Ajustar recorte do fundo' : '✂ Separar do fundo';
     $('fTipo').disabled = s.kind === 'c'; $('btnTroca').disabled = s.kind === 'c'; $('btnDel').textContent = s.deleted ? 'Restaurar cenário' : 'Excluir cenário'; $('btnDel').disabled = s.kind === 'c';
     $('zonaInfo').textContent = s.kind === 'c' ? 'Canecas: a geometria (posição e tamanho de cada caneca) continua a do site; aqui você ajusta a máscara de cor.' : E.zona ? `Área da estampa: ${E.zona.map((v) => Math.round(v * 100) + '%').join(' · ')}. Use a ferramenta ▭ para redesenhar.` : 'Sem área da estampa ainda: ela é criada sozinha com a máscara (ou desenhe com ▭).';
     $('sugs').innerHTML = E.sugs.map((x, i) => `<div class="sug"><b>${i + 1}</b><span>Área branca que pode ser do produto (${x.motivo}).</span><button type="button" data-s="${i}" data-a="inc">Incluir</button><button type="button" data-s="${i}" data-a="ign">Ignorar</button></div>`).join('');
@@ -537,6 +659,11 @@
     busy(true, 'Salvando…');
     const s = E.sc, rec = { ...(s.draft || {}), pendente: true, key: s.key, kind: s.kind, id: s.id, nome: s.nome, tipo: s.tipo, isNew: !!s.isNew, deleted: !!s.deleted, manPts: E.manPts, maskBlob: await maskBlob() };
     if (s.kind === 'g') Object.assign(rec, { zona: E.zona }, calibrar());
+    if (s.kind === 'c' && E.mugRecorte && E.mugRecMudou) {   // caneca separada do fundo: PNG com transparência, mesmo tamanho da foto
+      const c = document.createElement('canvas'); c.width = E.W; c.height = E.H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(E.img, 0, 0);
+      const id = g.getImageData(0, 0, E.W, E.H); for (let i = 0; i < E.W * E.H; i++) id.data[i * 4 + 3] = E.mugRecorte[i]; g.putImageData(id, 0, 0);
+      Object.assign(rec, { recorteCaneca: true, mugCutBlob: await canvasBlob(c, 'image/png') }); E.mugRecMudou = false;
+    }
     if (E.recorte) {                                           // foto principal = recorte + 1º fundo; recorte e fundos ficam guardados para reeditar
       const fc = fotoCom(E.fundos[0]), im = await canvasBlob(fc, 'image/webp', .92), t = document.createElement('canvas'); t.width = t.height = 360; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(fc, 0, 0, 360, 360);
       E.imageBlob = im; E.thumbBlob = await canvasBlob(t, 'image/webp', .85);
@@ -568,11 +695,15 @@
      (até o site refletir a mudança), mas os arquivos deles não são reenviados. */
   const pendentes = () => [...drafts.values()].filter((d) => d.pendente !== false);
   function montarPacote() {
-    const ds = [...drafts.values()], pend = pendentes(), files = [], leia = [], del = [], V = Date.now(); let mudouLista = false;
+    const ds = [...drafts.values()], pend = pendentes(), files = [], leia = [], del = [], V = Date.now(); let mudouLista = false, mudouCanecas = false;
     const baseDe = (id) => CENARIOS.find((c) => c.id === id) || null;
     const fundosArq = (id, fs) => (fs || []).filter((f) => f.img).map((f) => `assets/fundos/cena-${p2(id)}-${f.id}.webp`);
     for (const d of pend) {
-      if (d.kind === 'c') { if (d.maskBlob) { files.push({ name: `assets/canecas/mascaras/${d.id}.webp`, data: d.maskBlob }); leia.push(`máscara da caneca "${d.nome}"`); } continue; }
+      if (d.kind === 'c') {
+        if (d.maskBlob) files.push({ name: `assets/canecas/mascaras/${d.id}.webp`, data: d.maskBlob });
+        if (d.recorteCaneca && d.mugCutBlob) files.push({ name: `assets/canecas/recortes/${d.id}.png`, data: d.mugCutBlob });
+        leia.push(`caneca "${d.nome}"${d.recorteCaneca ? ' (separada do fundo)' : ''}`); mudouCanecas = true; continue;
+      }
       const n = p2(d.id), b = baseDe(d.id), bFundos = b && b.recorte ? fundosArq(d.id, b.fundos) : [];
       if (d.deleted) { if (!d.isNew) { del.push(`assets/cena-${n}.webp`, `assets/thumbs/cena-${n}.webp`, `assets/mascaras/cena-${n}.webp`, `assets/recortes/cena-${n}.png`, ...bFundos); leia.push(`EXCLUÍDO cena ${n} · ${d.nome}`); mudouLista = true; } continue; }
       if (d.maskBlob) files.push({ name: `assets/mascaras/cena-${n}.webp`, data: d.maskBlob });
@@ -594,6 +725,15 @@
       const lista = CENARIOS.map((c) => { const d = drafts.get('g:' + c.id); if (!d) return c; if (d.deleted) return null; return ent(c, d); }).filter(Boolean);
       for (const d of ds.filter((d) => d.isNew && !d.deleted && !CENARIOS.some((c) => c.id === d.id)).sort((a, b) => a.id - b.id)) lista.push(ent({ id: d.id }, d));
       files.push({ name: 'data/cenarios.js', data: 'const CENARIOS=' + JSON.stringify(lista) + ';' });
+    }
+    if (mudouCanecas) {                                        // ajustes das canecas (sem mexer no canecas.js original)
+      const aj = JSON.parse(JSON.stringify(typeof CANECAS_AJUSTES !== 'undefined' ? CANECAS_AJUSTES : {}));
+      for (const d of ds.filter((d) => d.kind === 'c')) {
+        const pend1 = d.pendente !== false, ver = pend1 ? V : (d.v || (aj[d.id] && aj[d.id].v) || V), cur = aj[d.id] || {};
+        if (d.recorteCaneca) aj[d.id] = { ...cur, src: `assets/canecas/recortes/${d.id}.png`, cutout: true, fundoOriginal: cur.fundoOriginal || CANECAS_SCENES[d.id].src, mask: `assets/canecas/mascaras/${d.id}.webp`, v: ver };
+        else aj[d.id] = { ...cur, v: ver };
+      }
+      files.push({ name: 'data/canecas-ajustes.js', data: `/* Ajustes de cenários de caneca feitos pelo admin (gerado automaticamente — não precisa editar à mão).\n   Ex.: cena separada do fundo → src aponta para o recorte (PNG) e fundoOriginal guarda a foto original. */\nconst CANECAS_AJUSTES=${JSON.stringify(aj)};\nfor(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES[k],CANECAS_AJUSTES[k]);\n` });
     }
     return { files, del, leia, pend, V };
   }

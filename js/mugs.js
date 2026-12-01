@@ -246,7 +246,7 @@ const mirrorMug=(m,mask)=>bg.mirror?{...m,cx:OUT_SIZE-m.cx,rot:-m.rot,handle:-(m
 async function prepareScene(key){
   const ck=key+'|'+(tint||'-')+'|'+tintPart;
   if(cache.has(ck)){const e=cache.get(ck);cache.delete(ck);cache.set(ck,e);return e;}
-  const scene=SCENES[key],baseImg=await loadImage(scene.src);
+  const scene=SCENES[key],baseImg=await loadImage(scene.src+(scene.v?'?v='+scene.v:''));
   const T=OUT_SIZE,sc=T/Math.max(scene.width,scene.height),ox=(scene.width*sc-T)/2,oy=(scene.height*sc-T)/2;
   const m=scene.mugs.map(m=>({...m,cx:m.cx*sc-ox,R:m.R*sc,yTopC:m.yTopC*sc-oy,ryT:m.ryT*sc,yBotC:m.yBotC*sc-oy,ryB:m.ryB*sc}));
   const c=document.createElement('canvas');c.width=T;c.height=T;
@@ -258,6 +258,8 @@ async function prepareScene(key){
     const d=g.getImageData(0,0,T,T).data,alpha=new Uint8Array(T*T);
     for(let i=0,p=3;i<alpha.length;i++,p+=4)alpha[i]=d[p];
     entry={cutout:true,cut:c,mugs:m,alpha,alphaM:null,tintM:tint?await buildTintMask(scene,m,T,ox,oy,dw,dh):null};
+    if(scene.fundoOriginal){try{const oi=await loadImage(scene.fundoOriginal+(scene.v?'?v='+scene.v:'')),oc=document.createElement('canvas');oc.width=oc.height=T;
+      oc.getContext('2d').drawImage(oi,-ox,-oy,dw,dh);entry.orig=oc;}catch(e){}}
   }else{
     g.drawImage(baseImg,-ox,-oy,dw,dh);
     if(oy<-0.5){const b=-oy;
@@ -280,10 +282,11 @@ function composeCutout(e){
   const T=OUT_SIZE;
   if(!e.comp){e.comp=document.createElement('canvas');e.comp.width=T;e.comp.height=T;e.compCtx=e.comp.getContext('2d',{willReadFrequently:true});}
   const g=e.compCtx;g.setTransform(1,0,0,1,0,0);g.shadowColor='transparent';g.shadowBlur=0;g.shadowOffsetY=0;g.clearRect(0,0,T,T);
-  drawBackground(g,T);
+  const orig=bg.type==='orig'&&e.orig;
+  if(orig){g.save();if(bg.mirror){g.translate(T,0);g.scale(-1,1);}g.drawImage(e.orig,0,0);g.restore();}else drawBackground(g,T);
   g.save();
   if(bg.mirror){g.translate(T,0);g.scale(-1,1);}
-  if(bg.shadow>0){g.shadowColor=`rgba(45,20,55,${(0.55*bg.shadow/100).toFixed(3)})`;g.shadowBlur=T*0.04;g.shadowOffsetY=T*0.02;}
+  if(bg.shadow>0&&!orig){g.shadowColor=`rgba(45,20,55,${(0.55*bg.shadow/100).toFixed(3)})`;g.shadowBlur=T*0.04;g.shadowOffsetY=T*0.02;}
   g.drawImage(e.cut,0,0);
   g.restore();
   const px=new Uint8ClampedArray(g.getImageData(0,0,T,T).data);
@@ -311,6 +314,9 @@ function applyEntry(e){
 }
 function setSceneMode(e){
   currentCut=e&&e.cutout?e:null;currentEntry=e;
+  const temOrig=!!(e&&e.orig),tb=$('bgTabs').querySelector('[data-t="orig"]');if(tb)tb.hidden=!temOrig;
+  if(temOrig)bg.type='orig';else if(bg.type==='orig')bg.type=(store.get('bg',{}).type)||'effect';
+  if(currentCut)syncBgUI();
   const single=!!e&&(e.cutout||e.single);
   $('cutBox').hidden=!currentCut;$('bgHud').hidden=!currentCut;
   $('mirrorBox').hidden=!single;$('mirrorHud').hidden=!single;
@@ -365,7 +371,7 @@ function drawBackground(g,T){
     const sc=bg.blur>0?1.08:1;g.translate(T/2,T/2);g.scale(sc,sc);g.drawImage(bgImg,-dw/2,-dh/2,dw,dh);g.restore();
   }else{g.fillStyle='#ece6ee';g.fillRect(0,0,T,T);}
 }
-const saveBg=()=>store.set('bg',{type:bg.type,color:bg.color,effect:bg.effect,blur:bg.blur,shadow:bg.shadow,mirror:bg.mirror});
+const saveBg=()=>store.set('bg',{type:bg.type==='orig'?((store.get('bg',{}).type)||'effect'):bg.type,color:bg.color,effect:bg.effect,blur:bg.blur,shadow:bg.shadow,mirror:bg.mirror});
 const isLight=c=>{if(c==='transparent')return true;const n=parseInt(c.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return (r*299+g*587+b*114)/1000>200;};
 function buildBgUI(){
   $('swatches').innerHTML=BG_SWATCHES.map(c=>`<button type="button" class="sw-c ${c==='transparent'?'none':''} ${isLight(c)?'light':''}" data-c="${c}" style="${c==='transparent'?'':'background:'+c}" title="${c==='transparent'?'Sem fundo (PNG transparente)':c}" aria-label="${c==='transparent'?'Sem fundo':'Cor '+c}"></button>`).join('');
@@ -377,6 +383,7 @@ function syncBgUI(){
   const tab=bg.type;
   $('bgTabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.t===tab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});
   document.querySelectorAll('.bgpane').forEach(p=>p.hidden=p.dataset.p!==tab);
+  wrap.classList.toggle('transp',!!currentCut&&tab==='color'&&bg.color==='transparent');
   $('swatches').querySelectorAll('.sw-c').forEach(b=>b.classList.toggle('on',tab==='color'&&b.dataset.c===bg.color));
   $('effects').querySelectorAll('.fx').forEach(b=>b.classList.toggle('on',tab==='effect'&&b.dataset.id===bg.effect));
   const cc=/^#[0-9a-f]{6}$/i.test(bg.color)?bg.color:'#f9dce6';$('customColor').value=cc;$('customHex').textContent=bg.color==='transparent'?'sem fundo':cc.toUpperCase();
@@ -418,7 +425,7 @@ $('bgHud').addEventListener('click',()=>{
 const TINTO={gloss:.9,sheen:.045,hi:[1.9,2.6],sat:[.3,.55]};   // o esmalte reflete o ambiente: a máscara já é confiável, então o filtro de saturação é frouxo
 function flipMask(M){const T=OUT_SIZE,o=new Uint8Array(M.length);for(let y=0;y<T;y++)for(let x=0;x<T;x++)o[y*T+x]=M[y*T+T-1-x];return o;}
 async function buildTintMask(scene,m,T,ox,oy,dw,dh){
-  const mi=await Cor.loadMask(scene.src.replace('assets/canecas/','assets/canecas/mascaras/').replace(/\.\w+$/,'.webp'));if(!mi)return null;
+  const mi=await Cor.loadMask((scene.mask||scene.src.replace('assets/canecas/','assets/canecas/mascaras/').replace(/\.\w+$/,'.webp'))+(scene.v?'?v='+scene.v:''));if(!mi)return null;
   const M=Cor.maskPixels(mi,T,T,(g,im)=>g.drawImage(im,-ox,-oy,dw,dh));
   if(tintPart==='extras'){
     const c=document.createElement('canvas');c.width=c.height=T;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';
