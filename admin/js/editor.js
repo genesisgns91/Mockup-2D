@@ -3,7 +3,7 @@
 (() => {
   const $ = (id) => document.getElementById(id), C = window.ADMIN_CONFIG, p2 = (n) => String(n).padStart(2, '0'), O = MaskOps;
   const TIPOS = { masculina: 'Camiseta masculina', feminina: 'Camiseta feminina', ecobag: 'Ecobag', dupla: 'Dupla', caneca: 'Caneca' };
-  const TEMAS = { natal: 'Natal', pascoa: 'Páscoa', aniversario: 'Aniversário', anonovo: 'Ano Novo', amor: 'Amor e Mães', halloween: 'Halloween', infantil: 'Infantil', cinema: 'Cinema', mistico: 'Zen e Místico', musica: 'Reggae e Música', verao: 'Ar livre e Verão', casa: 'Casa e Aconchego', escritorio: 'Escritório', moda: 'Moda e Executivo', livre: 'Fundo livre' };
+  const TEMAS = { natal: 'Natal', pascoa: 'Páscoa', aniversario: 'Aniversário', anonovo: 'Ano Novo', amor: 'Amor e Mães', halloween: 'Halloween', infantil: 'Infantil', cinema: 'Cinema', gamer: 'Gamer', mistico: 'Zen e Místico', musica: 'Reggae e Música', verao: 'Ar livre e Verão', casa: 'Casa e Aconchego', escritorio: 'Escritório', moda: 'Moda e Executivo', livre: 'Fundo livre' };
   const OPT_G = { gloss: .02, sheen: .03, hi: [1.55, 2.0], tom: .2, contraste: .6 }, OPT_C = { gloss: .9, sheen: .045, hi: [1.9, 2.6], sat: [.3, .55] };
   function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; $('toasts').appendChild(t); setTimeout(() => t.remove(), err ? 5200 : 2600); }
   const loadImg = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Não abriu ' + src)); i.src = src; });

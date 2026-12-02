@@ -9,6 +9,7 @@ const THEMES=[
   {id:'halloween',label:'Halloween',icon:'🎃',tags:'abobora morcego bruxa terror'},
   {id:'infantil',label:'Infantil',icon:'🧸',tags:'criancas dia das criancas brinquedo ursinho'},
   {id:'cinema',label:'Cinema',icon:'🎬',tags:'filme pipoca serie'},
+  {id:'gamer',label:'Gamer',icon:'🎮',tags:'game games videogame console jogo setup neon pc'},
   {id:'mistico',label:'Zen e Místico',icon:'🧘',tags:'espiritual buda lotus cristais astrologia signos meditacao'},
   {id:'musica',label:'Reggae e Música',icon:'🎵',tags:'reggae rasta violao percussao'},
   {id:'verao',label:'Ar livre e Verão',icon:'🏖️',tags:'praia mar sol jardim natureza varanda'},
