@@ -50,6 +50,8 @@ O projeto **mockup-2d** já existe e o login (Google e e-mail/senha) já está a
 
 ## Parte B — Worker de assinaturas na Cloudflare (para a etapa 2)
 
+> **Atualização:** se você já publicou o worker, cole de novo o `assinaturas/worker.js` atualizado (Editar código → Implantar). Agora ele devolve o cliente para a página onde clicou em "Assinar" (2D ou 3D). As variáveis e segredos continuam os mesmos.
+
 Este é um worker **novo e separado**. Ele não mexe nos workers que você já usa em outros sites.
 
 1. Acesse <https://dash.cloudflare.com>. Vá em **Workers e Pages › Criar › Criar Worker**.
@@ -134,6 +136,34 @@ Primeiro faça tudo em **modo de teste**.
 - **Cloudflare Workers Free:** 100 mil requisições por dia. O worker só é chamado para assinar, cancelar e receber os avisos do Mercado Pago.
 - **Proteção:** os limites e a marca d'água são aplicados no navegador. Isso é o normal em sites estáticos de mockup e funciona para o uso comum. A cobrança e o plano de cada cliente são decididos no worker e no Mercado Pago, fora do alcance do cliente.
 
-## O Mockup 3D
+## Mockup 3D — a mesma assinatura
 
-O mesmo worker e o mesmo Firestore podem atender o 3D mais tarde: os assinantes ficam na mesma coleção e uma assinatura pode valer para os dois sites. Isso fica para quando você decidir juntar os projetos.
+O Mockup 3D usa **os mesmos arquivos** do 2D, carregados direto do endereço do 2D:
+`Mockup-2D/data/planos.js`, `Mockup-2D/js/conta-config.js` e `Mockup-2D/js/conta.js`. Por isso:
+
+- uma conta e uma assinatura valem para os dois; o login feito num já vale no outro (mesmo endereço `genesisgns91.github.io`);
+- os downloads **somam** nos dois (ex.: 10 por dia no grátis = 10 no total, 2D + 3D);
+- tudo é configurado num lugar só: o admin do 2D, botão **Planos e cobranças** (inclusive quais **modelos 3D** são ★ premium);
+- não há nada para configurar no Firebase, na Cloudflare ou no Mercado Pago só para o 3D.
+
+O que conta como download no 3D: imagem, vídeo e gabarito (PDF/PNG, normal ou DTF). Vídeo só nos planos com "Vídeos (3D)" marcado.
+
+**Ordem de publicação:** suba primeiro o Mockup 2D (os arquivos compartilhados) e depois o Mockup 3D.
+Se o 3D abrir sem conseguir ler os arquivos do 2D, ele continua funcionando, só que sem login e liberado.
+
+## Conta de administrador
+
+`genesisgns@gmail.com` (em `js/conta-config.js`, lista `admins`) tem acesso livre a tudo, nos dois sites: sem limites,
+sem marca d'água, conteúdo premium liberado e sem os bloqueios de botão direito / captura. Vale ao **entrar com o Google**
+(ou com e-mail e senha, depois de confirmar o e-mail). Com as contas desligadas (etapa 0) não existe login, então os
+bloqueios valem para todos.
+
+## Marca d'água e proteção das imagens
+
+- Planos com "Marca d'água": o texto (padrão **Almatiê**, 20 px numa imagem de 1080 px, a 5 mm da borda, canto inferior
+  direito, letras translúcidas) vai em toda imagem e gabarito baixado, e também aparece por cima da pré-visualização.
+  Em imagens maiores que 1080 px a marca cresce na mesma proporção, para parecer igual na tela. Nos gabaritos de impressão
+  vale a medida real (20 px de tela ≈ 5,3 mm de altura). Tudo ajustável no admin.
+- Proteção (nos dois sites): botão direito, arrastar imagens, Ctrl+S, imprimir e a tecla Print Screen ficam bloqueados.
+  Importante: **nenhum site consegue impedir 100% a captura de tela** (print pelo celular, ferramenta de recorte, foto da
+  tela). Por isso a marca também aparece na pré-visualização de quem tem marca no plano.
