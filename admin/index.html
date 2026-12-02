@@ -25,6 +25,7 @@
       <span class="who" id="who"></span>
       <button class="btn ghost" id="btnSair" type="button" hidden>Sair</button>
       <a class="btn ghost" href="../index.html" target="_blank" rel="noopener">Abrir o site</a>
+      <button class="btn ghost" id="btnPlanos" type="button" title="Planos, limites, preços e o interruptor das cobranças">Planos e cobranças</button>
       <button class="btn ghost" id="btnNovo" type="button">＋ Novo cenário</button>
       <button class="btn ghost" id="btnExport" type="button" title="Baixa um ZIP com as alterações (para enviar manualmente)">Baixar ZIP</button>
       <button class="btn primary" id="btnPub" type="button">Publicar no site <span class="cnt" id="pubCnt" hidden></span></button>
@@ -36,7 +37,7 @@
     <aside class="list">
       <input class="search" id="busca" type="search" placeholder="Buscar cenário…" aria-label="Buscar cenário">
       <div class="chips" id="filtros"></div>
-      <p class="hint ordemDica">Arraste as miniaturas para mudar a ordem em que aparecem no site. <button type="button" class="lnk" id="ordemPadrao">Restaurar ordem padrão</button></p>
+      <p class="hint ordemDica">Arraste as miniaturas para mudar a ordem no site. 👁 oculta a cena sem apagar; ★ marca como premium. <button type="button" class="lnk" id="ordemPadrao">Restaurar ordem padrão</button></p>
       <div class="grid" id="lista"></div>
     </aside>
 
@@ -192,6 +193,18 @@
   </div>
 </div>
 
+<!-- planos e cobranças -->
+<div class="modal" id="plModal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="plTit">
+    <button class="x" id="plFechar" type="button" aria-label="Fechar">×</button>
+    <h2 id="plTit">Planos e cobranças</h2>
+    <p class="hint">Tudo o que você mudar aqui fica pendente e vai para o site com <b>Publicar no site</b>. A configuração do Firebase, da Cloudflare e do Mercado Pago está no passo a passo <b>assinaturas/LEIA-ME.md</b>.</p>
+    <div id="plCorpo"></div>
+    <p class="hint" id="plStatus"></p>
+    <div class="btns" style="margin-top:10px"><button class="btn ghost" id="plDescartar" type="button">Descartar mudanças</button><button class="btn primary" id="plSalvar" type="button">Salvar</button></div>
+  </div>
+</div>
+
 <!-- conexão com o GitHub -->
 <div class="modal" id="ghModal" hidden>
   <div class="dlg mid" role="dialog" aria-modal="true" aria-labelledby="ghTit">
@@ -233,7 +246,8 @@
 <script src="../data/cenarios.js"></script>
 <script src="../data/canecas.js"></script>
 <script src="../data/canecas-ajustes.js"></script>
-<script src="../data/ordem.js"></script>
+<script src="../data/vitrine.js"></script>
+<script src="../data/planos.js"></script>
 <script src="../js/cor.js"></script>
 <script src="../js/fundo.js"></script>
 <script src="js/config.js"></script>
@@ -245,6 +259,7 @@
 <script src="js/ia.js"></script>
 <script src="js/store.js"></script>
 <script src="js/gh.js"></script>
+<script src="js/planos.js"></script>
 <script src="js/editor.js"></script>
 </body>
 </html>

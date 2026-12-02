@@ -27,7 +27,7 @@
   const nextId = () => Math.max(0, ...CENARIOS.map((c) => c.id), ...[...drafts.values()].filter((d) => d.isNew).map((d) => d.id)) + 1;
 
   /* ================= lista ================= */
-  const FILTROS = [['todos', 'Todos'], ['prio', 'Prioritários'], ['cam', 'Camisetas'], ['eco', 'Ecobags'], ['can', 'Canecas'], ['alt', 'Alterados'], ['nov', 'Novos']];
+  const FILTROS = [['todos', 'Todos'], ['prio', 'Prioritários'], ['cam', 'Camisetas'], ['eco', 'Ecobags'], ['can', 'Canecas'], ['alt', 'Alterados'], ['nov', 'Novos'], ['ocu', 'Ocultas'], ['pre', 'Premium']];
   let filtro = 'prio', busca = '';
   $('filtros').innerHTML = FILTROS.map(([k, n]) => `<button type="button" data-f="${k}" class="${k === filtro ? 'on' : ''}">${n}</button>`).join('');
   $('filtros').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.f; [...$('filtros').children].forEach((x) => x.classList.toggle('on', x === b)); renderList(); };
@@ -41,23 +41,57 @@
       case 'can': return s.kind === 'c';
       case 'alt': return !!s.draft;
       case 'nov': return !!s.isNew;
+      case 'ocu': return oculta(s);
+      case 'pre': return premium(s);
       default: return true;
     }
   }
-  /* ================= ordem das miniaturas no site (arrastar e soltar) ================= */
+  /* ================= vitrine do site: ordem das miniaturas, cenas ocultas e cenas premium =================
+     Tudo vai para data/vitrine.js. Alterações ficam pendentes neste navegador até "Publicar no site". */
   const chaveSite = (s) => (s.kind === 'g' ? 'g' + p2(s.id) : s.id);
   const ordemPadrao = () => allScenes().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'g' ? -1 : 1) || (a.kind === 'g' ? a.id - b.id : ((CANECAS_META[a.id] || {}).order || 1e6) - ((CANECAS_META[b.id] || {}).order || 1e6))).map(chaveSite);
-  const ORDEM_KEY = 'almatie-admin-ordem';
-  let ordemPend = null; try { ordemPend = JSON.parse(localStorage.getItem(ORDEM_KEY) || 'null'); } catch (e) { ordemPend = null; }
-  let ordemPub = typeof ORDEM !== 'undefined' && ORDEM.length ? ORDEM : null;     // a ordem que está no site
-  const ordemAtual = () => ordemPend || ordemPub || ordemPadrao();
+  const VIT_KEY = 'almatie-admin-vitrine';
+  const VPUB = {                                              // o que está publicado no site agora
+    ordem: typeof ORDEM !== 'undefined' && ORDEM.length ? ORDEM : null,
+    ocultas: typeof OCULTAS !== 'undefined' ? OCULTAS : [],
+    premium: typeof PREMIUM !== 'undefined' ? PREMIUM : [],
+  };
+  let vitPend = null; try { vitPend = JSON.parse(localStorage.getItem(VIT_KEY) || localStorage.getItem('almatie-admin-ordem') || 'null'); if (Array.isArray(vitPend)) vitPend = { ordem: vitPend }; } catch (e) { vitPend = null; }
+  const vit = (k) => (vitPend && vitPend[k]) || VPUB[k];
+  const ordemAtual = () => vit('ordem') || ordemPadrao();
+  const oculta = (s) => vit('ocultas').includes(chaveSite(s));
+  const premium = (s) => vit('premium').includes(chaveSite(s));
+  function salvaVit(campo, valor) {
+    vitPend = { ...(vitPend || {}), [campo]: valor };
+    try { localStorage.setItem(VIT_KEY, JSON.stringify(vitPend)); localStorage.removeItem('almatie-admin-ordem'); } catch (e) { /* sem armazenamento: fica só nesta sessão */ }
+    contarPendentes(); renderList();
+  }
+  function alterna(campo, s) {
+    const k = chaveSite(s), l = vit(campo).filter((x) => x !== k); if (l.length === vit(campo).length) l.push(k);
+    salvaVit(campo, l);
+    const on = l.includes(k);
+    toast(campo === 'ocultas' ? (on ? '🙈 Oculto no site (não foi apagado). Publique para valer.' : '👁 Volta a aparecer no site. Publique para valer.') : (on ? '★ Marcado como premium. Publique para valer.' : 'Deixou de ser premium. Publique para valer.'));
+  }
   function posicoes() { const o = ordemAtual(), p = new Map(o.map((k, i) => [k, i])), d = ordemPadrao(); d.forEach((k, i) => { if (!p.has(k)) p.set(k, 1e6 + i); }); return p; }
-  function salvaOrdem(o) { ordemPend = o; try { localStorage.setItem(ORDEM_KEY, JSON.stringify(o)); } catch (e) { /* sem armazenamento: fica só nesta sessão */ } contarPendentes(); renderList(); }
+  const salvaOrdem = (o) => salvaVit('ordem', o);
   function moverNaOrdem(de, para, depois) {
     const p = posicoes(), o = [...p.keys()].sort((a, b) => p.get(a) - p.get(b)).filter((k) => k !== de), i = o.indexOf(para);
     if (i < 0) return; o.splice(depois ? i + 1 : i, 0, de); salvaOrdem(o);
   }
   $('ordemPadrao').onclick = () => { if (!confirm('Voltar a ordem das miniaturas para a padrão (camisetas e ecobags pelo número, depois canecas)?')) return; salvaOrdem(ordemPadrao()); toast('Ordem padrão aplicada. Publique para levar ao site.'); };
+  function arquivoVitrine() {
+    const ok = new Set(allScenes().filter((s) => !s.deleted).map(chaveSite)), P = posicoes();
+    const o = [...P.entries()].sort((a, b) => a[1] - b[1]).map(([k]) => k).filter((k) => ok.has(k));
+    const so = (l) => JSON.stringify(l.filter((k) => ok.has(k)));
+    return `/* Vitrine do site — gerado pelo admin (não precisa editar à mão).
+   ORDEM: ordem das miniaturas (arraste no admin). OCULTAS: cenas que não aparecem no site, mas não foram apagadas.
+   PREMIUM: cenas reservadas aos planos pagos (só têm efeito quando as cobranças forem ligadas em js/conta-config.js).
+   Chaves: "g05" = cenário 05 de camiseta/ecobag; os demais nomes = cenários de caneca. */
+const ORDEM=${JSON.stringify(o)};
+const OCULTAS=${so(vit('ocultas'))};
+const PREMIUM=${so(vit('premium'))};
+`;
+  }
   let arrastaKey = null;
   $('lista').addEventListener('dragstart', (e) => { const b = e.target.closest('.it'); if (!b) return; arrastaKey = b.dataset.k; b.classList.add('arrastando'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', arrastaKey); });
   $('lista').addEventListener('dragend', () => { arrastaKey = null; $('lista').querySelectorAll('.arrastando,.antes,.depois').forEach((x) => x.classList.remove('arrastando', 'antes', 'depois')); });
@@ -77,10 +111,14 @@
     $('lista').innerHTML = L.map((s) => {
       const th = s.draft && s.draft.thumbBlob ? urlOf('t' + s.key, s.draft.thumbBlob) : s.thumb;
       const st = s.draft && s.draft.pendente === false ? '<span class="st pub">✓ publicado</span>' : s.deleted ? '<span class="st x">excluir</span>' : s.isNew ? '<span class="st nv">novo</span>' : s.draft ? '<span class="st dr">● não publicado</span>' : '';
-      return `<button type="button" draggable="true" class="it${E.key === s.key ? ' on' : ''}${s.deleted ? ' del' : ''}" data-k="${s.key}" title="${s.nome}"><img loading="lazy" src="${th}" alt="">${st}<span class="lb">${s.kind === 'g' ? '#' + s.id + ' · ' : ''}${s.nome.replace(/^(Camiseta (masculina|feminina)|Ecobag|Dupla) · /, '')}</span></button>`;
+      const oc = oculta(s), pr = premium(s);
+      const acoes = `<span class="acs"><span role="button" tabindex="-1" data-acao="ocultas" class="ac${oc ? ' on' : ''}" title="${oc ? 'Oculto no site — clique para mostrar de novo' : 'Ocultar do site sem apagar'}">${oc ? '🙈' : '👁'}</span><span role="button" tabindex="-1" data-acao="premium" class="ac${pr ? ' on' : ''}" title="${pr ? 'Premium — clique para liberar a todos' : 'Marcar como premium (planos pagos)'}">★</span></span>`;
+      return `<button type="button" draggable="true" class="it${E.key === s.key ? ' on' : ''}${s.deleted ? ' del' : ''}${oc ? ' oculta' : ''}${pr ? ' premium' : ''}" data-k="${s.key}" title="${s.nome}${oc ? ' (oculto no site)' : ''}"><img loading="lazy" src="${th}" alt="">${st}${acoes}<span class="lb">${s.kind === 'g' ? '#' + s.id + ' · ' : ''}${s.nome.replace(/^(Camiseta (masculina|feminina)|Ecobag|Dupla) · /, '')}</span></button>`;
     }).join('') || '<p class="hint" style="grid-column:1/-1">Nada neste filtro.</p>';
   }
-  $('lista').onclick = async (e) => { const b = e.target.closest('.it'); if (!b) return; if (E.dirty && !confirm('Há alterações não salvas neste cenário. Trocar mesmo assim?')) return; await abrir(b.dataset.k); };
+  $('lista').onclick = async (e) => { const b = e.target.closest('.it'); if (!b) return;
+    const ac = e.target.closest('[data-acao]'); if (ac) { e.stopPropagation(); const s = scene(b.dataset.k); if (s) alterna(ac.dataset.acao, s); return; }
+    if (E.dirty && !confirm('Há alterações não salvas neste cenário. Trocar mesmo assim?')) return; await abrir(b.dataset.k); };
 
   /* ================= estado do editor ================= */
   const E = { key: null };
@@ -1117,14 +1155,15 @@ const CANECAS_AJUSTES=${JSON.stringify(aj)};
 for(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES[k],CANECAS_AJUSTES[k]);
 ` });
     }
-    if (ordemPend) {                                           // ordem das miniaturas mudou: publica data/ordem.js
-      const ok = new Set(allScenes().filter((s) => !s.deleted).map(chaveSite)), o = [...posicoes().entries()].sort((a, b) => a[1] - b[1]).map(([k]) => k).filter((k) => ok.has(k));
-      files.push({ name: 'data/ordem.js', data: `/* Ordem das miniaturas no site (definida no admin arrastando as miniaturas — gerado automaticamente).\n   Chaves: "g05" = cenário 05 de camiseta/ecobag; os demais nomes = cenários de caneca. Itens fora da lista vão para o fim. */\nconst ORDEM=${JSON.stringify(o)};\n` });
-      leia.push('nova ordem das miniaturas');
+    if (vitPend) {                                             // ordem / ocultas / premium mudaram: publica data/vitrine.js
+      files.push({ name: 'data/vitrine.js', data: arquivoVitrine() });
+      leia.push('vitrine: ' + Object.keys(vitPend).map((k) => ({ ordem: 'ordem das miniaturas', ocultas: 'cenas ocultas', premium: 'cenas premium' }[k])).join(', '));
     }
+    if (window.PlanosAdmin && PlanosAdmin.pendente()) { files.push(PlanosAdmin.arquivo()); leia.push(PlanosAdmin.resumo()); }
     return { files, del, leia, pend, V };
   }
-  function contarPendentes() { const n = pendentes().length + (ordemPend ? 1 : 0); $('pubCnt').hidden = !n; $('pubCnt').textContent = n; }
+  function contarPendentes() { const n = pendentes().length + (vitPend ? 1 : 0) + (window.PlanosAdmin && PlanosAdmin.pendente() ? 1 : 0); $('pubCnt').hidden = !n; $('pubCnt').textContent = n; }
+  window.adminContarPendentes = contarPendentes;
 
   $('btnExport').onclick = async () => {
     const { files, del, leia } = montarPacote(); if (!files.length && !del.length) { toast('Nada pendente para exportar.'); return; }
@@ -1162,7 +1201,8 @@ for(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES
       const c = await GH.publicar(files, del, msg, (m, p) => busy(true, m, p));
       const agora = Date.now();
       for (const d of pend) { const rec = { ...d, pendente: false, publicadoEm: agora, commit: c.sha, v: V }; await Store.put(rec); drafts.set(d.key, rec); }
-      if (ordemPend) { ordemPub = ordemPend; ordemPend = null; try { localStorage.removeItem(ORDEM_KEY); } catch (e) { /* ok */ } }
+      if (window.PlanosAdmin && PlanosAdmin.pendente()) PlanosAdmin.publicado();
+      if (vitPend) { Object.assign(VPUB, vitPend); vitPend = null; try { localStorage.removeItem(VIT_KEY); } catch (e) { /* ok */ } }
       if (E.key && drafts.has(E.key)) E.sc = scene(E.key);
       renderList(); contarPendentes(); busy(false);
       toast('Publicado ✓ O site atualiza em 1 a 3 minutos (use Ctrl+F5 para ver).');

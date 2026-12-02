@@ -1,0 +1,27 @@
+rules_version = '2';
+// Regras do Firestore do projeto mockup-2d (copie e cole em Firebase › Firestore Database › Regras › Publicar).
+// Cada cliente só lê e escreve os PRÓPRIOS dados. "assinantes" (o plano pago) só o worker grava,
+// com a conta de serviço, que não passa por estas regras — então ninguém consegue se dar um plano pago.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function dono(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    match /usuarios/{uid} {
+      allow read: if dono(uid);
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['email', 'nome', 'criadoEm', 'aceiteTermos']);
+    }
+    // contagem de uso: campos m202612 (mês) e d20261202 (dia); cada cliente só mexe na própria
+    match /uso/{uid} {
+      allow read, create, update: if dono(uid);
+    }
+    match /assinantes/{uid} {
+      allow read: if dono(uid);
+      allow write: if false;
+    }
+    // todo o resto fica fechado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

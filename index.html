@@ -11,6 +11,11 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
 <symbol id="i-pal" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.2-.3-.4-.4-.8-.4-1.2 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8.4-9-8.4Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15.5" cy="7.5" r="1"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.4M8.3 13.2l7.4 4.4"/></symbol>
+<symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></symbol>
+<symbol id="i-adj" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17.2h.01"/></symbol>
 <symbol id="i-dir" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
 </defs></svg>
 <div class="shell">
@@ -19,6 +24,8 @@
   <div class="top-actions">
     <button class="btn ghost" id="undo" data-only="g" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button>
     <button class="btn ghost" id="redo" data-only="g" type="button" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer" disabled>↷</button>
+    <button class="btn ghost" id="helpBtn" type="button" title="Como usar" aria-label="Como usar"><svg viewBox="0 0 24 24"><use href="#i-help"/></svg></button>
+    <button class="btn ghost" id="contaBtn" type="button" hidden title="Minha conta"><svg viewBox="0 0 24 24"><use href="#i-user"/></svg><span class="txt" id="contaTxt">Entrar</span></button>
     <button class="btn ghost" id="projBtn" type="button" title="Projetos salvos e minhas estampas"><svg viewBox="0 0 24 24"><use href="#i-dir"/></svg><span class="txt">Projetos</span></button>
     <button class="btn ghost" id="uploadTop" type="button" title="Enviar arte" aria-label="Enviar arte"><svg viewBox="0 0 24 24"><use href="#i-up"/></svg><span class="txt">Enviar arte</span></button>
     <button class="btn ghost" id="customizeBtn" type="button" aria-haspopup="dialog" aria-controls="panel"><svg viewBox="0 0 24 24"><use href="#i-pal"/></svg><span class="txt">Personalizar</span></button>
@@ -32,6 +39,7 @@
       <div class="menu" id="exportMenu" role="menu" hidden>
         <button type="button" role="menuitem" data-act="png"><b>PNG</b><small id="pngS">máxima qualidade</small></button>
         <button type="button" role="menuitem" data-act="jpg"><b>JPG</b><small>arquivo leve para enviar e postar</small></button>
+        <button type="button" role="menuitem" data-act="share"><b>Compartilhar</b><small>WhatsApp, Instagram, e-mail… (celular)</small></button>
         <button type="button" role="menuitem" data-act="copy"><b>Copiar imagem</b><small>cole direto no WhatsApp, Canva ou e-mail</small></button>
         <hr>
         <button type="button" role="menuitem" data-act="zip-theme"><b id="zipThemeT">Baixar o tema (ZIP)</b><small id="zipThemeS"></small></button>
@@ -179,6 +187,22 @@
   </section>
 </div>
 </div>
+<nav class="dock" id="dock" aria-label="Ações principais">
+  <button type="button" data-dk="arte"><svg viewBox="0 0 24 24"><use href="#i-up"/></svg><span>Arte</span></button>
+  <button type="button" data-dk="cor"><svg viewBox="0 0 24 24"><use href="#i-pal"/></svg><span>Cor</span></button>
+  <button type="button" data-dk="ajustar"><svg viewBox="0 0 24 24"><use href="#i-adj"/></svg><span>Ajustar</span></button>
+  <button type="button" data-dk="share"><svg viewBox="0 0 24 24"><use href="#i-share"/></svg><span>Enviar</span></button>
+  <button type="button" data-dk="baixar" class="pri"><svg viewBox="0 0 24 24"><use href="#i-dl"/></svg><span>Baixar</span></button>
+</nav>
+<section class="guia" id="guia" hidden aria-label="Primeiros passos">
+  <div class="guia-h"><b>Seu mockup em 3 passos</b><button type="button" class="guia-x" id="guiaX" aria-label="Fechar o guia" title="Fechar (reabra pelo botão ?)">✕</button></div>
+  <ol class="guia-l">
+    <li data-p="arte"><button type="button"><i>1</i><span><b>Envie sua arte</b><small>PNG com fundo transparente fica melhor</small></span></button></li>
+    <li data-p="cor"><button type="button"><i>2</i><span><b>Escolha a cor</b><small>da camiseta, ecobag ou caneca</small></span></button></li>
+    <li data-p="baixar"><button type="button"><i>3</i><span><b>Baixe ou envie</b><small>direto para o WhatsApp no celular</small></span></button></li>
+  </ol>
+  <div class="guia-f" id="guiaF">Dica: troque de cenário nas miniaturas — a arte vai junto.</div>
+</section>
 <div class="gm" id="galleryModal" role="dialog" aria-modal="true" aria-label="Todos os cenários" aria-hidden="true">
   <div class="gm-head">
     <h2>Todos os cenários</h2>
@@ -204,13 +228,16 @@
 <script src="data/cenarios.js"></script>
 <script src="data/canecas.js"></script>
 <script src="data/canecas-ajustes.js"></script>
-<script src="data/ordem.js"></script>
+<script src="data/vitrine.js"></script>
 <script src="js/util.js"></script>
 <script src="js/cor.js"></script>
 <script src="js/fundo.js"></script>
 <script src="js/envelope.js"></script>
 <script src="js/mugs.js"></script>
 <script src="js/garments.js"></script>
+<script src="data/planos.js"></script>
+<script src="js/conta-config.js"></script>
 <script src="js/app.js"></script>
+<script src="js/conta.js"></script>
 </body>
 </html>

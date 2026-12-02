@@ -1,0 +1,11 @@
+# Opcional: só para quem publica pela linha de comando (npx wrangler deploy).
+# Pelo painel da Cloudflare não precisa deste arquivo — veja LEIA-ME.md.
+name = "almatie-assinaturas"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+FIREBASE_PROJECT = "mockup-2d"
+SITE_URL = "https://genesisgns91.github.io/Mockup-2D/"
+ORIGENS = "https://genesisgns91.github.io"
+# Segredos (nunca escreva aqui): npx wrangler secret put MP_ACCESS_TOKEN | MP_WEBHOOK_SECRET | FIREBASE_SA

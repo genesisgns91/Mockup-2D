@@ -164,3 +164,33 @@ button{cursor:pointer}
 .it.arrastando{opacity:.35}
 .it.antes::before,.it.depois::after{content:'';position:absolute;top:0;bottom:0;width:4px;background:var(--pink);z-index:3;border-radius:2px}
 .it.antes::before{left:0}.it.depois::after{right:0}
+
+/* ocultar / premium */
+.it .acs{position:absolute;top:4px;left:4px;display:flex;gap:3px;opacity:0;transition:opacity .15s}
+.it:hover .acs,.it:focus-visible .acs,.it.oculta .acs,.it.premium .acs{opacity:1}
+.it .ac{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#fffe;color:var(--ink);font-size:13px;line-height:1;box-shadow:0 1px 3px #0003;cursor:pointer}
+.it .ac:hover{background:#fff;transform:scale(1.08)}
+.it:not(.oculta) .ac[data-acao=ocultas]:not(:hover){opacity:.85}
+.it:not(.premium) .ac[data-acao=premium]{color:#aaa}
+.it.oculta:not(:hover) .ac[data-acao=premium]:not(.on),.it.premium:not(:hover):not(.oculta) .ac[data-acao=ocultas]{display:none}
+.it .ac.on[data-acao=premium]{background:#f6b500;color:#fff}
+.it.oculta img{opacity:.4;filter:grayscale(.85)}
+.it.oculta .lb::before{content:'oculta · ';color:#ffd0e6;font-weight:700}
+
+/* planos e cobranças */
+.pl-etapas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}
+.pl-et{border:2px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:3px;cursor:pointer;font-size:12px}
+.pl-et input{display:none}.pl-et b{font-size:13px}.pl-et small{color:var(--muted)}
+.pl-et.on{border-color:var(--pink);background:#fff6fb}
+.pl-g2{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:10px}
+.pl-g2 label,.pl-g label,.pl-it{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.pl-g2 input,.pl-g input,.pl-it textarea,.pl-nome{border:1px solid var(--line);border-radius:9px;padding:7px 9px;font:inherit;color:var(--ink)}
+.pl{border:1px solid var(--line);border-radius:14px;padding:10px 12px 12px;margin:0 0 10px}
+.pl legend{display:flex;align-items:center;gap:8px;padding:0 6px}
+.pl-nome{font-weight:700;width:160px}.pl legend code{font-size:11px;color:var(--muted)}
+.pl-pad{font-size:11px;background:#eef6f1;color:#1f7a4a;border-radius:99px;padding:2px 8px}
+.pl-del{border:0;background:none;color:var(--bad);font-size:11.5px;text-decoration:underline}
+.pl-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pl-c{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font-size:12.5px}
+.pl-c label{display:flex;gap:5px;align-items:center}
+.hint.err{color:var(--bad);font-weight:600}
