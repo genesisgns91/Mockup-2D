@@ -5,11 +5,14 @@ window.PlanosAdmin = (() => {
   const $ = (id) => document.getElementById(id);
   const KEY = 'almatie-admin-planos';
   const WORKER_PADRAO = 'https://almatie-assinaturas.almatie-stock.workers.dev';
-  const PADRAO = { etapa: 0, worker: WORKER_PADRAO, planoPadrao: 'gratis', marca: { texto: 'Almatiê', tamanho: 20, margemMm: 5, opacidade: 0.5 }, premium3d: [], planos: {} };
+  const PADRAO = { etapa: 0, worker: WORKER_PADRAO, planoPadrao: 'gratis', marca: { texto: 'Almatiê', tamanho: 20, margemMm: 5, opacidade: 0.5 }, pro3d: [], premium3d: [], planos: {} };
+  const NV_TAG = ['livre', 'PRO', '★ Premium'];
+  let nivel3d = { pro: [], premium: [] };
+  const nivelDe = (id) => (nivel3d.premium.includes(id) ? 2 : nivel3d.pro.includes(id) ? 1 : 0);
   const MODELOS_3D = 'https://genesisgns91.github.io/Mockup/modelos.json';   // lista publicada pelo Mockup 3D
   const pub = JSON.parse(JSON.stringify(typeof PLANOS_CFG !== 'undefined' ? PLANOS_CFG : PADRAO));
   let pend = null; try { pend = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { pend = null; }
-  const atual = () => { const c = JSON.parse(JSON.stringify(pend || pub)); c.marca = Object.assign({}, PADRAO.marca, c.marca || {}); c.premium3d = c.premium3d || []; if (!c.worker) c.worker = WORKER_PADRAO; delete c.marcaDagua; return c; };
+  const atual = () => { const c = JSON.parse(JSON.stringify(pend || pub)); c.marca = Object.assign({}, PADRAO.marca, c.marca || {}); c.premium3d = c.premium3d || []; c.pro3d = c.pro3d || []; if (!c.worker) c.worker = WORKER_PADRAO; delete c.marcaDagua; return c; };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = (v) => { const t = String(v).trim().replace(',', '.'); return t === '' ? null : Math.max(0, +t || 0); };
   const ETAPAS = [
@@ -27,7 +30,7 @@ window.PlanosAdmin = (() => {
         <label>Downloads por dia<input class="pl-dia" inputmode="numeric" value="${p.dia == null ? '' : esc(p.dia)}" placeholder="ilimitado"></label>
       </div>
       <div class="pl-c">
-        <label><input type="checkbox" class="pl-premium" ${p.premium ? 'checked' : ''}> Libera ★ premium (2D e 3D)</label>
+        <label class="pl-ac">Conteúdo liberado <select class="pl-acesso">${['Só os livres', 'Livres + PRO', 'Tudo (PRO e ★ Premium)'].map((t, i) => `<option value="${i}" ${(p.acesso != null ? +p.acesso : p.premium ? 2 : 0) === i ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label><input type="checkbox" class="pl-lote" ${p.lote ? 'checked' : ''}> Baixar em lote (ZIP)</label>
         <label><input type="checkbox" class="pl-video" ${p.video ? 'checked' : ''}> Vídeos (3D)</label>
         <label><input type="checkbox" class="pl-marca" ${p.marcaDagua ? 'checked' : ''}> Marca d’água</label>
@@ -52,24 +55,24 @@ window.PlanosAdmin = (() => {
       <h3 class="pl-t">Planos <small>(os downloads somam o Mockup 2D e o Mockup 3D)</small></h3>
       <div id="plLista">${Object.entries(c.planos).map(([id, p]) => linha(id, p, id === c.planoPadrao)).join('')}</div>
       <button type="button" class="btn ghost" id="plNovo">＋ Adicionar plano</button>
-      <h3 class="pl-t">Modelos 3D premium <small>(só os planos com “Libera ★ premium” usam; as cenas 2D premium são marcadas com ★ nas miniaturas)</small></h3>
+      <h3 class="pl-t">Nível dos modelos 3D <small>(clique para trocar: livre → PRO → ★ Premium · as cenas 2D são marcadas no botão ★ de cada miniatura)</small></h3>
       <div id="pl3d" class="pl-3d"><p class="hint">Carregando a lista de modelos do Mockup 3D…</p></div>`;
-    desenhaPrevia(); carrega3d(c.premium3d);
+    nivel3d = { pro: c.pro3d.slice(), premium: c.premium3d.slice() };
+    desenhaPrevia(); carrega3d();
   }
   function ler() {
     const c = atual();
     c.etapa = +(document.querySelector('input[name=plEtapa]:checked') || { value: 0 }).value;
     c.worker = $('plWorker').value.trim();
     c.marca = { texto: $('plMarca').value.trim() || 'Almatiê', tamanho: Math.max(6, num($('plMarcaT').value) || 20), margemMm: num($('plMarcaM').value) ?? 5, opacidade: Math.min(100, Math.max(5, num($('plMarcaO').value) || 50)) / 100 };
-    const l3 = document.querySelectorAll('#pl3d input[type=checkbox]');
-    if (l3.length) c.premium3d = [...l3].filter((x) => x.checked).map((x) => x.value);
+    c.pro3d = nivel3d.pro.slice(); c.premium3d = nivel3d.premium.slice();
     c.planos = {};
     document.querySelectorAll('#plLista .pl').forEach((f) => {
       const q = (s) => f.querySelector(s), id = f.dataset.id;
       c.planos[id] = {
         nome: q('.pl-nome').value.trim() || id, preco: id === c.planoPadrao ? 0 : num(q('.pl-preco').value) || 0,
         mes: num(q('.pl-mes').value), dia: num(q('.pl-dia').value),
-        premium: q('.pl-premium').checked, marcaDagua: q('.pl-marca').checked, lote: q('.pl-lote').checked, video: q('.pl-video').checked, destaque: q('.pl-dest').checked,
+        acesso: +q('.pl-acesso').value, premium: +q('.pl-acesso').value === 2, marcaDagua: q('.pl-marca').checked, lote: q('.pl-lote').checked, video: q('.pl-video').checked, destaque: q('.pl-dest').checked,
         itens: q('.pl-itens').value.split('\n').map((x) => x.trim()).filter(Boolean),
       };
     });
@@ -101,17 +104,26 @@ window.PlanosAdmin = (() => {
   }
   $('plCorpo').addEventListener('input', (e) => { if (/^plMarca/.test(e.target.id)) desenhaPrevia(); });
   /* lista dos modelos 3D publicada pelo Mockup 3D (modelos.json) */
-  async function carrega3d(marcados) {
+  async function carrega3d() {
     const box = $('pl3d');
     try {
       const r = await fetch(MODELOS_3D + '?t=' + Date.now()); if (!r.ok) throw 0;
       const lista = await r.json(), grupos = {};
       lista.forEach((m) => { (grupos[m.grupo || 'Outros'] = grupos[m.grupo || 'Outros'] || []).push(m); });
-      box.innerHTML = Object.entries(grupos).map(([g, ms]) => `<fieldset><legend>${esc(g)}</legend>${ms.map((m) => `<label title="${esc(m.id)}"><input type="checkbox" value="${esc(m.id)}" ${marcados.includes(m.id) ? 'checked' : ''}>${m.thumb ? `<img src="${esc(m.thumb)}" alt="" loading="lazy">` : ''}<span>${esc(m.nome)}</span></label>`).join('')}</fieldset>`).join('');
+      box.innerHTML = Object.entries(grupos).map(([g, ms]) => `<fieldset><legend>${esc(g)}</legend>${ms.map((m) => { const n = nivelDe(m.id); return `<button type="button" class="m3 nv${n}" data-id="${esc(m.id)}" data-n="${n}" title="${esc(m.nome)} — clique para trocar o nível (livre → PRO → ★ Premium)">${m.thumb ? `<img src="${esc(m.thumb)}" alt="" loading="lazy">` : ''}<span>${esc(m.nome)}</span><b>${NV_TAG[n]}</b></button>`; }).join('')}</fieldset>`).join('');
     } catch (e) {
       box.innerHTML = `<p class="hint err">Não consegui ler a lista de modelos do Mockup 3D (${esc(MODELOS_3D)}). Ela aparece depois que o Mockup 3D atualizado for publicado. Os modelos já marcados continuam valendo.</p>`;
     }
   }
+  /* modelos 3D: cada clique troca o nível (livre → PRO → ★ Premium) */
+  $('plCorpo').addEventListener('click', (e) => {
+    const b = e.target.closest('.m3'); if (!b) return;
+    const id = b.dataset.id, n = (nivelDe(id) + 1) % 3;
+    nivel3d.pro = nivel3d.pro.filter((x) => x !== id); nivel3d.premium = nivel3d.premium.filter((x) => x !== id);
+    if (n === 1) nivel3d.pro.push(id); if (n === 2) nivel3d.premium.push(id);
+    b.className = 'm3 nv' + n; b.querySelector('b').textContent = NV_TAG[n];
+    b.animate([{ transform: 'scale(.92)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  });
   $('plCorpo').addEventListener('change', (e) => {
     if (e.target.name === 'plEtapa') document.querySelectorAll('.pl-et').forEach((l) => l.classList.toggle('on', l.contains(e.target)));
   });

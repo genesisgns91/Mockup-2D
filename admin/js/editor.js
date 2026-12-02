@@ -27,7 +27,7 @@
   const nextId = () => Math.max(0, ...CENARIOS.map((c) => c.id), ...[...drafts.values()].filter((d) => d.isNew).map((d) => d.id)) + 1;
 
   /* ================= lista ================= */
-  const FILTROS = [['todos', 'Todos'], ['prio', 'Prioritários'], ['cam', 'Camisetas'], ['eco', 'Ecobags'], ['can', 'Canecas'], ['alt', 'Alterados'], ['nov', 'Novos'], ['ocu', 'Ocultas'], ['pre', 'Premium']];
+  const FILTROS = [['todos', 'Todos'], ['prio', 'Prioritários'], ['cam', 'Camisetas'], ['eco', 'Ecobags'], ['can', 'Canecas'], ['alt', 'Alterados'], ['nov', 'Novos'], ['ocu', 'Ocultas'], ['pro', 'PRO'], ['pre', 'Premium']];
   let filtro = 'prio', busca = '';
   $('filtros').innerHTML = FILTROS.map(([k, n]) => `<button type="button" data-f="${k}" class="${k === filtro ? 'on' : ''}">${n}</button>`).join('');
   $('filtros').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.f; [...$('filtros').children].forEach((x) => x.classList.toggle('on', x === b)); renderList(); };
@@ -42,7 +42,8 @@
       case 'alt': return !!s.draft;
       case 'nov': return !!s.isNew;
       case 'ocu': return oculta(s);
-      case 'pre': return premium(s);
+      case 'pro': return nivel(s) === 1;
+      case 'pre': return nivel(s) === 2;
       default: return true;
     }
   }
@@ -54,13 +55,22 @@
   const VPUB = {                                              // o que está publicado no site agora
     ordem: typeof ORDEM !== 'undefined' && ORDEM.length ? ORDEM : null,
     ocultas: typeof OCULTAS !== 'undefined' ? OCULTAS : [],
+    pro: typeof PRO !== 'undefined' ? PRO : [],
     premium: typeof PREMIUM !== 'undefined' ? PREMIUM : [],
   };
   let vitPend = null; try { vitPend = JSON.parse(localStorage.getItem(VIT_KEY) || localStorage.getItem('almatie-admin-ordem') || 'null'); if (Array.isArray(vitPend)) vitPend = { ordem: vitPend }; } catch (e) { vitPend = null; }
   const vit = (k) => (vitPend && vitPend[k]) || VPUB[k];
   const ordemAtual = () => vit('ordem') || ordemPadrao();
   const oculta = (s) => vit('ocultas').includes(chaveSite(s));
-  const premium = (s) => vit('premium').includes(chaveSite(s));
+  /* nível do conteúdo: 0 livre · 1 PRO · 2 Premium */
+  const nivel = (s) => (vit('premium').includes(chaveSite(s)) ? 2 : vit('pro').includes(chaveSite(s)) ? 1 : 0);
+  const NIVEL_NOME = ['livre para todos', 'PRO', '★ Premium'];
+  function ciclaNivel(s) {
+    const k = chaveSite(s), n = (nivel(s) + 1) % 3;
+    vitPend = { ...(vitPend || {}), pro: vit('pro').filter((x) => x !== k).concat(n === 1 ? [k] : []), premium: vit('premium').filter((x) => x !== k).concat(n === 2 ? [k] : []) };
+    salvaVit('premium', vitPend.premium);
+    toast(n ? `Agora é ${NIVEL_NOME[n]}. Publique para valer.` : 'Agora é livre para todos. Publique para valer.');
+  }
   function salvaVit(campo, valor) {
     vitPend = { ...(vitPend || {}), [campo]: valor };
     try { localStorage.setItem(VIT_KEY, JSON.stringify(vitPend)); localStorage.removeItem('almatie-admin-ordem'); } catch (e) { /* sem armazenamento: fica só nesta sessão */ }
@@ -70,7 +80,7 @@
     const k = chaveSite(s), l = vit(campo).filter((x) => x !== k); if (l.length === vit(campo).length) l.push(k);
     salvaVit(campo, l);
     const on = l.includes(k);
-    toast(campo === 'ocultas' ? (on ? '🙈 Oculto no site (não foi apagado). Publique para valer.' : '👁 Volta a aparecer no site. Publique para valer.') : (on ? '★ Marcado como premium. Publique para valer.' : 'Deixou de ser premium. Publique para valer.'));
+    toast(on ? '🙈 Oculto no site (não foi apagado). Publique para valer.' : '👁 Volta a aparecer no site. Publique para valer.');
   }
   function posicoes() { const o = ordemAtual(), p = new Map(o.map((k, i) => [k, i])), d = ordemPadrao(); d.forEach((k, i) => { if (!p.has(k)) p.set(k, 1e6 + i); }); return p; }
   const salvaOrdem = (o) => salvaVit('ordem', o);
@@ -85,10 +95,11 @@
     const so = (l) => JSON.stringify(l.filter((k) => ok.has(k)));
     return `/* Vitrine do site — gerado pelo admin (não precisa editar à mão).
    ORDEM: ordem das miniaturas (arraste no admin). OCULTAS: cenas que não aparecem no site, mas não foram apagadas.
-   PREMIUM: cenas reservadas aos planos pagos (só têm efeito quando as cobranças forem ligadas em js/conta-config.js).
+   PRO e PREMIUM: níveis das cenas (só valem com as cobranças ligadas). Cada plano diz até que nível libera.
    Chaves: "g05" = cenário 05 de camiseta/ecobag; os demais nomes = cenários de caneca. */
 const ORDEM=${JSON.stringify(o)};
 const OCULTAS=${so(vit('ocultas'))};
+const PRO=${so(vit('pro'))};
 const PREMIUM=${so(vit('premium'))};
 `;
   }
@@ -111,13 +122,13 @@ const PREMIUM=${so(vit('premium'))};
     $('lista').innerHTML = L.map((s) => {
       const th = s.draft && s.draft.thumbBlob ? urlOf('t' + s.key, s.draft.thumbBlob) : s.thumb;
       const st = s.draft && s.draft.pendente === false ? '<span class="st pub">✓ publicado</span>' : s.deleted ? '<span class="st x">excluir</span>' : s.isNew ? '<span class="st nv">novo</span>' : s.draft ? '<span class="st dr">● não publicado</span>' : '';
-      const oc = oculta(s), pr = premium(s);
-      const acoes = `<span class="acs"><span role="button" tabindex="-1" data-acao="ocultas" class="ac${oc ? ' on' : ''}" title="${oc ? 'Oculto no site — clique para mostrar de novo' : 'Ocultar do site sem apagar'}">${oc ? '🙈' : '👁'}</span><span role="button" tabindex="-1" data-acao="premium" class="ac${pr ? ' on' : ''}" title="${pr ? 'Premium — clique para liberar a todos' : 'Marcar como premium (planos pagos)'}">★</span></span>`;
-      return `<button type="button" draggable="true" class="it${E.key === s.key ? ' on' : ''}${s.deleted ? ' del' : ''}${oc ? ' oculta' : ''}${pr ? ' premium' : ''}" data-k="${s.key}" title="${s.nome}${oc ? ' (oculto no site)' : ''}"><img loading="lazy" src="${th}" alt="">${st}${acoes}<span class="lb">${s.kind === 'g' ? '#' + s.id + ' · ' : ''}${s.nome.replace(/^(Camiseta (masculina|feminina)|Ecobag|Dupla) · /, '')}</span></button>`;
+      const oc = oculta(s), nv = nivel(s);
+      const acoes = `<span class="acs"><span role="button" tabindex="-1" data-acao="ocultas" class="ac${oc ? ' on' : ''}" title="${oc ? 'Oculto no site — clique para mostrar de novo' : 'Ocultar do site sem apagar'}">${oc ? '🙈' : '👁'}</span><span role="button" tabindex="-1" data-acao="nivel" class="ac nv${nv}" title="Nível: ${NIVEL_NOME[nv]} — clique para trocar (livre → PRO → ★ Premium)">${['★', 'PRO', '★'][nv]}</span></span>`;
+      return `<button type="button" draggable="true" class="it${E.key === s.key ? ' on' : ''}${s.deleted ? ' del' : ''}${oc ? ' oculta' : ''}${nv ? ' premium' : ''}" data-k="${s.key}" title="${s.nome}${oc ? ' (oculto no site)' : ''}"><img loading="lazy" src="${th}" alt="">${st}${acoes}<span class="lb">${s.kind === 'g' ? '#' + s.id + ' · ' : ''}${s.nome.replace(/^(Camiseta (masculina|feminina)|Ecobag|Dupla) · /, '')}</span></button>`;
     }).join('') || '<p class="hint" style="grid-column:1/-1">Nada neste filtro.</p>';
   }
   $('lista').onclick = async (e) => { const b = e.target.closest('.it'); if (!b) return;
-    const ac = e.target.closest('[data-acao]'); if (ac) { e.stopPropagation(); const s = scene(b.dataset.k); if (s) alterna(ac.dataset.acao, s); return; }
+    const ac = e.target.closest('[data-acao]'); if (ac) { e.stopPropagation(); const s = scene(b.dataset.k); if (s) { if (ac.dataset.acao === 'nivel') ciclaNivel(s); else alterna(ac.dataset.acao, s); } return; }
     if (E.dirty && !confirm('Há alterações não salvas neste cenário. Trocar mesmo assim?')) return; await abrir(b.dataset.k); };
 
   /* ================= estado do editor ================= */
@@ -1157,7 +1168,7 @@ for(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES
     }
     if (vitPend) {                                             // ordem / ocultas / premium mudaram: publica data/vitrine.js
       files.push({ name: 'data/vitrine.js', data: arquivoVitrine() });
-      leia.push('vitrine: ' + Object.keys(vitPend).map((k) => ({ ordem: 'ordem das miniaturas', ocultas: 'cenas ocultas', premium: 'cenas premium' }[k])).join(', '));
+      leia.push('vitrine: ' + Object.keys(vitPend).map((k) => ({ ordem: 'ordem das miniaturas', ocultas: 'cenas ocultas', pro: 'cenas PRO', premium: 'níveis PRO/Premium' }[k])).filter(Boolean).join(', '));
     }
     if (window.PlanosAdmin && PlanosAdmin.pendente()) { files.push(PlanosAdmin.arquivo()); leia.push(PlanosAdmin.resumo()); }
     return { files, del, leia, pend, V };

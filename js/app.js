@@ -32,7 +32,8 @@ Object.keys(CANECAS_META).sort((a,b)=>CANECAS_META[a].order-CANECAS_META[b].orde
 if(typeof ORDEM!=='undefined'&&ORDEM.length){const pos=new Map(ORDEM.map((k,i)=>[k,i])),pad=new Map(ORDER.map((k,i)=>[k,i]));ORDER.sort((a,b)=>(pos.has(a)?pos.get(a):1e6+pad.get(a))-(pos.has(b)?pos.get(b):1e6+pad.get(b)));}
 /* cenas ocultas no admin (data/vitrine.js): saem da vitrine sem serem apagadas */
 if(typeof OCULTAS!=='undefined'&&OCULTAS.length){const oc=new Set(OCULTAS);for(let i=ORDER.length-1;i>=0;i--)if(oc.has(ORDER[i]))ORDER.splice(i,1);}
-const PREMIUM_SET=new Set(typeof PREMIUM!=='undefined'?PREMIUM:[]);
+const PREMIUM_SET=new Set(typeof PREMIUM!=='undefined'?PREMIUM:[]),PRO_SET=new Set(typeof PRO!=='undefined'?PRO:[]);
+const nivelDe=k=>PREMIUM_SET.has(k)?2:PRO_SET.has(k)?1:0;   /* 0 livre · 1 PRO · 2 Premium */
 const groupOf=k=>{const it=ITEMS[k];return it.kind==='g'?GROUPS.find(g=>g.kind==='g'&&g.id===it.cat):GROUPS.find(g=>g.kind==='m'&&g.id===it.theme);};
 const hay=k=>{const g=groupOf(k);return norm(ITEMS[k].name+' '+g.label+' '+(g.tags||'')+(ITEMS[k].kind==='m'?' caneca canecas xicara':''));};
 
@@ -114,7 +115,7 @@ function thumbEl(k,i){
   const it=ITEMS[k],b=document.createElement('button');b.type='button';b.className='thumb'+(k===active?' active':'');b.dataset.key=k;
   b.style.setProperty('--i',Math.min(i,16));b.setAttribute('aria-label',it.name);if(k===active)b.setAttribute('aria-current','true');
   const f=favs.has(k);
-  b.innerHTML=`<span class="im"><img alt="" src="${it.thumb}" loading="lazy" decoding="async" draggable="false"></span><span class="cap">${esc(it.name)}</span>${PREMIUM_SET.has(k)&&cobrando()?'<span class="pm" title="Cena premium">★</span>':''}<span class="tick">✓</span><span class="fv${f?' on':''}" data-fv role="button" aria-label="Favoritar">${f?'♥':'♡'}</span>`;
+  b.innerHTML=`<span class="im"><img alt="" src="${it.thumb}" loading="lazy" decoding="async" draggable="false"></span><span class="cap">${esc(it.name)}</span>${cobrando()&&nivelDe(k)?(nivelDe(k)===2?'<span class="pm" title="Cena ★ Premium">★</span>':'<span class="pm pro" title="Cena PRO">PRO</span>'):''}<span class="tick">✓</span><span class="fv${f?' on':''}" data-fv role="button" aria-label="Favoritar">${f?'♥':'♡'}</span>`;
   return b;
 }
 function renderGrid(){
@@ -309,7 +310,7 @@ function syncFmt(){
 }
 function saveBlob(b,name){const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 /* toda imagem que sai do site passa por aqui: com as assinaturas ligadas, js/conta.js aplica limites, cenas premium e marca d'água */
-const saida=async(b,k=active,n=1,lote=false)=>(b&&window.AlmatieConta)?AlmatieConta.saida(b,{premium:PREMIUM_SET.has(k),n,silencioso:lote}):b;
+const saida=async(b,k=active,n=1,lote=false)=>(b&&window.AlmatieConta)?AlmatieConta.saida(b,{nivel:nivelDe(k),n,silencioso:lote}):b;
 const cobrando=()=>!!(window.AlmatieConta?AlmatieConta.estado().cobrar&&!AlmatieConta.estado().admin:window.CONTA_CONFIG&&CONTA_CONFIG.cobrar);
 const fileName=(ext)=>`almatie-${mode==='g'?slug(ITEMS[active].name):active}-${pxNow()}px${mode==='g'&&ext==='png'&&$('expArt').checked?'-estampa':''}.${ext}`;
 async function doDownload(type=outFmt){

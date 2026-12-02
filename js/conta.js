@@ -17,7 +17,7 @@
      on(fn)                         avisa quando login/plano/uso mudam; devolve a função para cancelar
      abrir(tela?, aviso?)           janela: 'entrar' | 'conta' | 'planos'
      autorizar(opções)              confere o plano ANTES de gerar um arquivo e já conta o uso
-                                    opções: { n:1, premium:false, tipo:'imagem'|'video'|'arquivo', silencioso:false,
+                                    opções: { n:1, nivel:0 (0 livre · 1 PRO · 2 Premium), tipo:'imagem'|'video'|'arquivo', silencioso:false,
                                               contar:true }   (contar:false = só confere, sem gastar)
                                     devolve { ok, marca }   (marca = aplicar a marca d'água)
      saida(blob, opções)            autorizar + marca d'água em imagens. Devolve o blob ou null.
@@ -25,7 +25,8 @@
      desenharMarca(ctx, w, h, {pxPorMm}?)   desenha a marca num canvas
      marcaParaFolha(larguraMm, alturaMm)    item pronto para gabaritos em PDF/PNG (Mockup 3D)
      marcarPreview(elemento)        mostra a marca sobre a pré-visualização de quem tem marca no plano
-     premium3d(idDoModelo)          o modelo 3D está marcado como premium no admin?
+     nivel3d(idDoModelo)            0 livre · 1 PRO · 2 Premium (marcado no admin; 0 sem cobrança ou para o admin)
+     liberado(nivel)                o plano de quem está usando libera esse nível?
    ===================================================================== */
 (() => {
   if (window.AlmatieConta) return;
@@ -38,7 +39,7 @@
   const mesAtual = () => { const d = new Date(); return 'm' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
   const diaAtual = () => { const d = new Date(); return 'd' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); };
   const ADMINS = (CFG.admins || []).map((e) => String(e).toLowerCase());
-  const PLANO_ADMIN = { nome: 'Administrador', preco: 0, mes: null, dia: null, premium: true, marcaDagua: false, lote: true, video: true, itens: [] };
+  const PLANO_ADMIN = { nome: 'Administrador', preco: 0, mes: null, dia: null, acesso: 2, premium: true, marcaDagua: false, lote: true, video: true, itens: [] };
   const MARCA = Object.assign({ texto: 'Almatiê', tamanho: 20, margemMm: 5, opacidade: 0.5 }, CFG.marca || {});
 
   let auth = null, fs = null, user = null, admin = false, assin = null, usoMes = 0, usoDia = 0, pendente = 0, flushT = null;
@@ -57,8 +58,12 @@
   const resta = () => Math.min(lim(plano().mes) - usado(), lim(plano().dia) - usadoDia());
   const exigeMarca = () => !!(CFG.cobrar && !admin && plano().marcaDagua);
   const nomesCom = (campo) => Object.values(CFG.planos).filter((p) => p[campo]).map((p) => p.nome).join(' ou ');
+  /* nível de conteúdo que o plano libera: 0 só livres · 1 até PRO · 2 tudo (PRO e Premium) */
+  const acesso = (p) => (p.acesso != null ? +p.acesso : p.premium ? 2 : 0);
+  const NIVEL = ['livre', 'PRO', '★ Premium'];
+  const nomesNivel = (n) => Object.values(CFG.planos).filter((p) => acesso(p) >= n).map((p) => p.nome).join(' ou ');
   function estado() {
-    return { ligado: !!CFG.ligado, cobrar: !!CFG.cobrar, usuario: user ? { email: user.email || '', nome: user.displayName || '' } : null, admin, planoId: planoId(), plano: plano(), usoDia: usadoDia(), usoMes: usado(), marca: exigeMarca() };
+    return { ligado: !!CFG.ligado, cobrar: !!CFG.cobrar, usuario: user ? { email: user.email || '', nome: user.displayName || '' } : null, admin, planoId: planoId(), plano: plano(), usoDia: usadoDia(), usoMes: usado(), marca: exigeMarca(), acesso: acesso(plano()) };
   }
 
   /* ---------------- estilos (iguais nos dois sites) ---------------- */
@@ -258,14 +263,15 @@
      PORTA DE SAÍDA: todo arquivo que o cliente leva passa por aqui (2D e 3D)
      ===================================================================== */
   async function autorizar(opcoes) {
-    const o = Object.assign({ n: 1, premium: false, tipo: 'imagem', silencioso: false, contar: true }, opcoes);
+    const o = Object.assign({ n: 1, premium: false, nivel: null, tipo: 'imagem', silencioso: false, contar: true }, opcoes);
+    const nv = o.nivel != null ? +o.nivel : o.premium ? 2 : 0;
     const conta = (n) => { if (o.contar) contar(n); };
     await pronto;
     if (!CFG.ligado || admin) return { ok: true, marca: false };
     if (!CFG.cobrar) { conta(o.n); return { ok: true, marca: false }; }         // etapa 1: só conta
     if (!user) { if (!o.silencioso) abrir('entrar', 'Entre (é grátis) para baixar.'); return { ok: false }; }
     const p = plano();
-    if (o.premium && !p.premium) { if (!o.silencioso) abrir('planos', '★ Este conteúdo é premium. Faz parte do plano ' + nomesCom('premium') + '.'); return { ok: false }; }
+    if (nv > acesso(p)) { if (!o.silencioso) abrir('planos', `${nv === 2 ? '★' : ''} Este conteúdo é ${NIVEL[nv].replace('★ ', '')}. Faz parte do plano ${nomesNivel(nv)}.`.trim()); return { ok: false }; }
     if (o.tipo === 'video' && !p.video) { if (!o.silencioso) abrir('planos', 'Vídeos fazem parte do plano ' + nomesCom('video') + '.'); return { ok: false }; }
     if (o.n > resta()) {
       if (!o.silencioso) abrir('planos', lim(p.dia) - usadoDia() < o.n ? `Você já usou os ${p.dia} downloads de hoje do plano ${p.nome}. Amanhã tem mais — ou conheça os planos.` : `Você já usou os ${p.mes} downloads do plano ${p.nome} neste mês.`);
@@ -290,7 +296,10 @@
     if (n > r && !confirm(`Seu plano tem ${r} download(s) disponíveis agora. Gerar os primeiros ${r}?`)) return false;
     return true;
   }
-  const premium3d = (id) => !!(CFG.cobrar && !admin && (CFG.premium3d || []).includes(id));
+  /* nível de um modelo 3D (0 livre · 1 PRO · 2 Premium). Com as cobranças desligadas ou para o admin, tudo é 0. */
+  const nivel3d = (id) => (!CFG.cobrar || admin ? 0 : (CFG.premium3d || []).includes(id) ? 2 : (CFG.pro3d || []).includes(id) ? 1 : 0);
+  const premium3d = (id) => nivel3d(id) > 0;
+  const liberado = (n) => acesso(plano()) >= n;
 
   /* =====================================================================
      JANELA DA CONTA: entrar, minha conta, planos
@@ -410,6 +419,6 @@
   }
 
   const on = (fn) => { const h = () => fn(estado()); ev.addEventListener('mudou', h); return () => ev.removeEventListener('mudou', h); };
-  window.AlmatieConta = { pronto, estado, on, abrir, autorizar, saida, podeLote, desenharMarca, marcaParaFolha, marcarPreview, premium3d, toast, versao: 2 };
+  window.AlmatieConta = { pronto, estado, on, abrir, autorizar, saida, podeLote, desenharMarca, marcaParaFolha, marcarPreview, premium3d, nivel3d, liberado, toast, versao: 3 };
   window.dispatchEvent(new Event('almatie-conta'));
 })();

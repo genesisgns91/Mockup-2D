@@ -27,7 +27,7 @@
     termos: aqui + 'termos.html',
     privacidade: aqui + 'privacidade.html',
     base: aqui,
-    etapa: 0, worker: '', planoPadrao: 'gratis', planos: {}, premium3d: [],
+    etapa: 0, worker: '', planoPadrao: 'gratis', planos: {}, pro3d: [], premium3d: [],
   }, typeof PLANOS_CFG !== 'undefined' ? PLANOS_CFG : {});
   const C = window.CONTA_CONFIG;
   C.ligado = C.etapa >= 1 && !!C.planos[C.planoPadrao];

@@ -171,9 +171,10 @@ button{cursor:pointer}
 .it .ac{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#fffe;color:var(--ink);font-size:13px;line-height:1;box-shadow:0 1px 3px #0003;cursor:pointer}
 .it .ac:hover{background:#fff;transform:scale(1.08)}
 .it:not(.oculta) .ac[data-acao=ocultas]:not(:hover){opacity:.85}
-.it:not(.premium) .ac[data-acao=premium]{color:#aaa}
-.it.oculta:not(:hover) .ac[data-acao=premium]:not(.on),.it.premium:not(:hover):not(.oculta) .ac[data-acao=ocultas]{display:none}
-.it .ac.on[data-acao=premium]{background:#f6b500;color:#fff}
+.it.oculta:not(:hover) .ac.nv0,.it.premium:not(:hover):not(.oculta) .ac[data-acao=ocultas]{display:none}
+.it .ac.nv0{color:#aaa}
+.it .ac.nv1{width:auto;padding:0 6px;background:#6b3fa0;color:#fff;font-size:10px;font-weight:800;letter-spacing:.04em}
+.it .ac.nv2{background:#f6b500;color:#fff}
 .it.oculta img{opacity:.4;filter:grayscale(.85)}
 .it.oculta .lb::before{content:'oculta · ';color:#ffd0e6;font-weight:700}
 
@@ -208,3 +209,11 @@ button{cursor:pointer}
 .pl-3d label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:4px 8px 4px 4px;font-size:12px;cursor:pointer;background:#fff}
 .pl-3d label:has(input:checked){border-color:#f6b500;background:#fff8e1}
 .pl-3d img{width:34px;height:34px;object-fit:cover;border-radius:7px;background:#f4f0f4}
+
+.pl-ac{display:flex;align-items:center;gap:6px}
+.pl-ac select{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:12.5px;color:var(--ink);background:#fff}
+.pl-3d .m3{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:10px;padding:4px 8px 4px 4px;font:inherit;font-size:12px;cursor:pointer;background:#fff;color:var(--ink);transition:border-color .2s,background .2s}
+.pl-3d .m3 img{width:34px;height:34px;object-fit:cover;border-radius:7px;background:#f4f0f4}
+.pl-3d .m3 b{font-size:10px;font-weight:800;border-radius:99px;padding:1px 7px;background:#f1ecf2;color:#8a7d96}
+.pl-3d .m3.nv1{border-color:#7b4bb3;background:#f5effb}.pl-3d .m3.nv1 b{background:linear-gradient(135deg,#7b4bb3,#4f2a86);color:#fff}
+.pl-3d .m3.nv2{border-color:#f6b500;background:#fff8e1}.pl-3d .m3.nv2 b{background:#f6b500;color:#fff}
