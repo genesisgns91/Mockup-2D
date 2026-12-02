@@ -1,44 +1,181 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Termos de uso | Almatiê Art</title>
+<meta name="description" content="Termos de uso do Almatiê Art — mockups 2D e 3D por assinatura.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%23c2458f%22/%3E%3Ctext x=%2232%22 y=%2245%22 font-family=%22Georgia%22 font-size=%2238%22 font-weight=%22700%22 text-anchor=%22middle%22 fill=%22white%22%3EA%3C/text%3E%3C/svg%3E">
 <style>
-body{margin:0;background:#fbf8f5;color:#292039;font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-main{max-width:760px;margin:0 auto;padding:32px 20px 60px}
-a{color:#873fa0}h1{font:700 30px Georgia,serif;color:#b6337d;margin:18px 0 4px}h2{font:700 19px Georgia,serif;margin:28px 0 6px;color:#5a2f6e}
-.top{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}.mk{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#e34b94,#8d43a5);color:#fff;display:grid;place-items:center;font:700 20px Georgia,serif}
-.upd{color:#80748e;font-size:14px}.rev{background:#fff4dc;border:1px solid #f3d995;border-radius:12px;padding:10px 14px;font-size:14px;color:#6b4a00}
-li{margin:4px 0}
-</style></head><body><main>
-<a class="top" href="index.html"><span class="mk">A</span><b>Almatiê Art</b></a>
-<h1>Termos de uso</h1><p class="upd">Última atualização: [DATA]</p>
-<p class="rev"><b>Modelo para revisão:</b> preencha os campos entre colchetes e, de preferência, peça para um advogado revisar antes de começar a cobrar. Apague este aviso depois.</p>
-
-<h2>1. Quem somos</h2>
-<p>O Almatiê Art ("nós") é um serviço on-line para criar simulações visuais (mockups) de estampas em camisetas, ecobags e canecas, oferecido por [NOME COMPLETO OU RAZÃO SOCIAL], [CPF/CNPJ], com contato pelo e-mail [E-MAIL DE CONTATO].</p>
-<h2>2. O serviço</h2>
-<p>Você envia a sua arte e o site a aplica sobre fotografias de produtos. As imagens geradas são simulações para apresentação e divulgação; cores e proporções podem variar em relação ao produto físico.</p>
-<h2>3. Conta</h2>
-<ul><li>Para alguns recursos é preciso criar uma conta com e-mail e senha ou com o Google.</li><li>Você é responsável por manter a sua senha em segurança e pelas atividades feitas na sua conta.</li><li>Uma conta é pessoal; não compartilhe o acesso.</li></ul>
-<h2>4. Planos, limites e pagamento</h2>
-<ul><li>Há um plano gratuito, com limites de uso e marca d'água, e planos pagos, descritos na tela "Planos" do site.</li>
-<li>Os planos pagos são assinaturas mensais com cobrança recorrente processada pelo Mercado Pago. Nós não recebemos nem armazenamos os dados do seu cartão.</li>
-<li>A assinatura renova automaticamente a cada mês até ser cancelada.</li>
-<li>Os limites de uso são contados por mês (e, quando houver, por dia) e não acumulam para o período seguinte.</li>
-<li>Podemos alterar preços e planos; avisaremos com pelo menos [30] dias de antecedência, e a mudança vale a partir da renovação seguinte.</li></ul>
-<h2>5. Cancelamento e arrependimento</h2>
-<ul><li>Você pode cancelar a qualquer momento em "Minha conta" › "Cancelar assinatura". Não há multa. O plano continua ativo até o fim do período já pago e não haverá novas cobranças.</li>
-<li>Direito de arrependimento: na primeira contratação, você pode desistir em até 7 (sete) dias e receber o valor pago de volta, conforme o artigo 49 do Código de Defesa do Consumidor. Para isso, escreva para [E-MAIL DE CONTATO].</li></ul>
-<h2>6. Sua arte e direitos autorais</h2>
-<ul><li>Você continua dono(a) da arte que envia. A arte é processada no seu próprio navegador e não é enviada aos nossos servidores.</li>
-<li>Você declara ter o direito de usar a arte enviada e assume a responsabilidade por ela.</li>
-<li>As imagens geradas podem ser usadas por você para divulgar e vender os seus produtos. As fotografias dos cenários não podem ser revendidas ou distribuídas separadamente como banco de imagens.</li></ul>
-<h2>7. Uso proibido</h2>
-<p>Não é permitido usar o serviço para conteúdo ilegal, ofensivo, que viole direitos de terceiros, nem tentar burlar limites, marcas d'água ou a cobrança. Contas nessas situações podem ser suspensas.</p>
-<h2>8. Disponibilidade e responsabilidade</h2>
-<p>Trabalhamos para manter o site no ar, mas podem ocorrer interrupções. O serviço é fornecido como está, e a nossa responsabilidade fica limitada ao valor pago nos últimos [3] meses, salvo o que a lei determinar.</p>
-<h2>9. Privacidade</h2>
-<p>O tratamento dos seus dados está descrito na <a href="privacidade.html">Política de privacidade</a>.</p>
-<h2>10. Lei e foro</h2>
-<p>Estes termos seguem a lei brasileira. Fica eleito o foro do domicílio do consumidor.</p>
-
-</main></body></html>
+:root{--ink:#2a2035;--muted:#7c6f89;--pink:#b6337d;--line:#eee3ec}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf8f5;color:var(--ink);font:16.5px/1.7 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:5;background:#fbf8f5ee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+.mk{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#e34b94,#8d43a5);color:#fff;display:grid;place-items:center;font:700 20px Georgia,serif}
+.top b{font:700 18px Georgia,serif;color:var(--pink)}
+.nav a{color:#873fa0;font-size:14px;font-weight:600;text-decoration:none;margin-left:16px}.nav a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 70px;display:grid;grid-template-columns:250px 1fr;gap:48px;align-items:start}
+aside{position:sticky;top:84px;font-size:13.5px}
+aside b{display:block;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+aside ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+aside a{display:block;color:#5b4668;text-decoration:none;padding:5px 10px;border-radius:9px;line-height:1.35}
+aside a:hover{background:#f3e9f1;color:var(--pink)}
+main{min-width:0}
+h1{font:700 38px/1.15 Georgia,serif;color:var(--pink);margin:0 0 6px}
+.upd{color:var(--muted);font-size:14px;margin:0 0 26px}
+h2{font:700 22px/1.3 Georgia,serif;color:#5a2f6e;margin:40px 0 10px;padding-top:14px;border-top:1px solid var(--line);scroll-margin-top:80px}
+h3{font-size:16.5px;margin:22px 0 6px;color:#3a2a48}
+p{margin:0 0 12px}
+ul{margin:0 0 14px;padding-left:22px}li{margin:5px 0}li::marker{color:#d06aa4}
+a{color:#873fa0}
+.dest{background:#fff;border:1px solid var(--line);border-left:4px solid #d83b87;border-radius:12px;padding:14px 16px;font-weight:600}
+footer{border-top:1px solid var(--line);padding:22px 20px;text-align:center;color:var(--muted);font-size:13.5px}
+.ass{margin:18px 0 0;color:#5a2f6e}.ass small{color:var(--muted);font-size:14px}
+.voltar{display:inline-block;margin-top:30px;background:linear-gradient(135deg,#e34b94,#8d43a5);color:#fff;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:12px}
+@media(max-width:860px){.wrap{grid-template-columns:1fr;gap:10px;padding-top:18px}aside{position:static;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}h1{font-size:30px}.nav a:not(:last-child){display:none}}
+@media print{header,aside,.voltar{display:none}.wrap{display:block}body{background:#fff}}
+</style></head><body>
+<header><div class="bar"><a class="top" href="index.html"><span class="mk">A</span><b>Almatiê Art</b></a>
+<nav class="nav"><a href="index.html">Mockups 2D</a><a href="https://genesisgns91.github.io/Mockup/">Mockups 3D</a><a href="privacidade.html">Política de privacidade</a></nav></div></header>
+<div class="wrap">
+<aside aria-label="Sumário"><b>Nesta página</b><ol><li><a href="#1-quem-somos">1. Quem somos</a></li><li><a href="#2-o-servico">2. O serviço</a></li><li><a href="#3-conta-e-responsabilidade-do-usuario">3. Conta e responsabilidade do usuário</a></li><li><a href="#4-planos-limites-e-pagamento">4. Planos, limites e pagamento</a></li><li><a href="#5-cancelamento-e-direito-de-arrependimento">5. Cancelamento e direito de arrependimento</a></li><li><a href="#6-sua-arte-e-direitos-autorais">6. Sua arte e direitos autorais</a></li><li><a href="#7-uso-proibido">7. Uso proibido</a></li><li><a href="#8-disponibilidade-e-responsabilidade">8. Disponibilidade e responsabilidade</a></li><li><a href="#9-privacidade-e-protecao-de-dados">9. Privacidade e proteção de dados</a></li><li><a href="#10-legislacao-e-foro">10. Legislação e foro</a></li><li><a href="#11-contato">11. Contato</a></li></ol></aside>
+<main>
+<h1>Termos de uso</h1>
+<p class="upd">Última atualização: 02/12/2026</p>
+<h2 id="1-quem-somos">1. Quem somos</h2>
+<p>O <strong>Almatiê Art</strong> nasceu da iniciativa de um casal, Gênesis e Carina, que iniciou sua trajetória no universo da personalização de produtos por meio da produção de canecas personalizadas com sublimação, inicialmente como uma fonte de renda extra.</p>
+<p>O que começou como um pequeno projeto logo ganhou espaço. Com a boa aceitação dos produtos e o talento comercial da Carina, responsável pelas vendas e pelo relacionamento com os clientes, enquanto Gênesis se dedicava à criação das artes e à produção das peças, o negócio foi crescendo e se transformando em algo muito maior.</p>
+<p>Com o passar dos anos e o aprofundamento de nossos conhecimentos no segmento, expandimos nossas atividades e desenvolvemos novas marcas dentro do grupo <strong>Almatiê Artigos Personalizados</strong>.</p>
+<p>Assim surgiram duas marcas com propostas distintas e complementares:</p>
+<ul>
+<li><strong>Xiicarina:</strong> dedicada à personalização de canecas, squeezes, azulejos e diversos outros produtos que utilizam técnicas de sublimação.</li>
+<li><strong>Forzion:</strong> uma marca de vestuário e ecobags com identidade própria, cujas criações e produtos são desenvolvidos por nós.</li>
+</ul>
+<p>Nossa experiência prática nesse mercado também deu origem aos projetos digitais do Almatiê Art. Tanto nossa plataforma de comercialização de artes digitais quanto nosso site de mockups por assinatura nasceram de necessidades que conhecemos muito bem: as dificuldades, os desafios e o tempo necessário para criar, personalizar e apresentar produtos de maneira profissional.</p>
+<p>Foi a partir dessa vivência que Gênesis decidiu unir sua experiência no segmento de personalização aos seus conhecimentos em tecnologia, desenvolvendo ferramentas que pudessem tornar esse trabalho mais simples, produtivo e acessível.</p>
+<p>Hoje, nosso propósito é compartilhar não apenas produtos e ferramentas, mas também parte de todo o conhecimento que construímos ao longo dessa jornada, oferecendo soluções para outros profissionais, empreendedores e apaixonados pelo universo da personalização.</p>
+<p class="dest">O Almatiê Art é resultado de uma história construída na prática, com criatividade, empreendedorismo e o desejo constante de evoluir e facilitar o trabalho de quem também transforma ideias em produtos.</p>
+<h2 id="2-o-servico">2. O serviço</h2>
+<p>O Almatiê Art oferece soluções digitais desenvolvidas especialmente para profissionais, empreendedores e empresas que trabalham com personalização de produtos, reunindo em uma única plataforma recursos que facilitam tanto a criação quanto a apresentação e preparação de artes para produção.</p>
+<p>Nossos serviços são divididos em diferentes funcionalidades:</p>
+<h3>2.1. Packs de Artes Digitais</h3>
+<p>Disponibilizamos packs de artes digitais para utilização em produtos personalizados, com diferentes temas, estilos e finalidades. Os arquivos são comercializados digitalmente e podem ser adquiridos individualmente, conforme as condições de cada produto.</p>
+<h3>2.2. Assinatura de Mockups</h3>
+<p>Oferecemos acesso, mediante planos de assinatura, a uma biblioteca de mockups de diversos produtos, incluindo canecas, squeezes, agendas, azulejos, camisetas, ecobags, almofadas, chinelos e muitos outros.</p>
+<p>A plataforma disponibiliza cenários e modelos em versões 2D e 3D, permitindo que o usuário aplique suas próprias artes sobre representações visuais dos produtos, criando apresentações mais atrativas e profissionais para divulgação, publicidade e comercialização.</p>
+<h3>2.3. Gabaritos para Impressão</h3>
+<p>Disponibilizamos ferramentas que facilitam a preparação de artes para impressão, especialmente para processos de sublimação.</p>
+<p>Entre os recursos oferecidos estão gabaritos nos formatos A4 e A3, com possibilidade de espelhar ou manter a orientação original das artes, conforme a necessidade do usuário.</p>
+<p>Essa funcionalidade foi desenvolvida pensando principalmente em quem não possui softwares profissionais de edição ou deseja agilizar a organização dos arquivos antes de encaminhá-los para impressão.</p>
+<h3>2.4. Montador de Gabaritos em PDF e PNG</h3>
+<p>A plataforma também conta com uma ferramenta para montagem personalizada de gabaritos de impressão, permitindo selecionar, organizar e posicionar diferentes artes em uma mesma página.</p>
+<p>O usuário pode exportar o resultado em PDF ou PNG, com fundo transparente e resolução superior a 300 DPI, proporcionando maior praticidade e qualidade na preparação dos arquivos para produção gráfica.</p>
+<p>Esse recurso surgiu de uma dificuldade que conhecemos bem na prática: organizar diversas artes, ajustar seus posicionamentos e preparar arquivos adequados para encaminhar à gráfica. Nosso objetivo é tornar esse processo mais simples, rápido e acessível.</p>
+<h3>2.5. Funcionamento dos Mockups</h3>
+<p>O funcionamento da ferramenta de mockups é simples: o usuário envia sua própria arte digital e a plataforma realiza sua aplicação sobre fotografias ou representações visuais de produtos, conforme o modelo e o cenário selecionados.</p>
+<p>As imagens geradas são simulações visuais destinadas à apresentação, divulgação e comercialização dos produtos personalizados.</p>
+<p>É importante destacar que os mockups não representam necessariamente o resultado físico exato da produção. Podem ocorrer variações de cores, tonalidades, proporções, posicionamento e aparência da estampa em relação ao produto real, especialmente em razão das características de cada tela, material, processo de impressão e acabamento.</p>
+<p>Portanto, os mockups devem ser utilizados como recursos ilustrativos e demonstrativos, não como garantia de reprodução física absolutamente idêntica à imagem apresentada.</p>
+<h2 id="3-conta-e-responsabilidade-do-usuario">3. Conta e responsabilidade do usuário</h2>
+<p>Para acessar determinadas funcionalidades da plataforma, poderá ser necessário criar uma conta utilizando um endereço de e-mail e senha ou realizar o cadastro e acesso por meio de uma conta Google.</p>
+<p>Ao criar uma conta, o usuário se compromete a fornecer informações verdadeiras e atualizadas, bem como a manter a confidencialidade de suas credenciais de acesso, sendo responsável por sua utilização e pelas atividades realizadas em sua conta.</p>
+<p>As contas são pessoais e intransferíveis. Não é permitido compartilhar, emprestar, comercializar ou disponibilizar as credenciais de acesso a terceiros, salvo quando expressamente autorizado pelo Almatiê Art.</p>
+<p>O Almatiê Art adota medidas técnicas e administrativas para proteger as informações dos usuários, utilizando serviços de infraestrutura e autenticação do Google Firebase, que contam com mecanismos de segurança e criptografia de dados.</p>
+<p>As informações básicas de cadastro, como nome e endereço de e-mail, poderão ser acessadas pela administração da plataforma para fins de identificação, gerenciamento de contas, suporte e prestação dos serviços contratados.</p>
+<p>As senhas cadastradas diretamente na plataforma são gerenciadas pelo serviço de autenticação do Firebase, não sendo disponibilizadas em formato legível aos administradores do Almatiê Art. Nos acessos realizados por meio do Google, a autenticação é gerenciada pelo próprio Google.</p>
+<p>Outras informações eventualmente armazenadas pela plataforma são utilizadas conforme sua finalidade e estão sujeitas aos mecanismos de proteção e às políticas de privacidade aplicáveis.</p>
+<p>Caso identifique qualquer acesso não autorizado ou suspeita de utilização indevida de sua conta, o usuário deverá comunicar o Almatiê Art imediatamente.</p>
+<h2 id="4-planos-limites-e-pagamento">4. Planos, limites e pagamento</h2>
+<h3>4.1. Modalidades de acesso</h3>
+<p>O Almatiê Art disponibiliza diferentes modalidades de acesso à plataforma, incluindo um plano gratuito e planos pagos por assinatura, cujos recursos, funcionalidades, valores e limites de utilização estão descritos na página "Planos" do site.</p>
+<p>O plano gratuito poderá apresentar limitações de funcionalidades, quantidade de utilizações e inclusão de marca d'água nas imagens geradas, conforme as condições vigentes.</p>
+<p>Os planos pagos oferecem recursos e limites adicionais, de acordo com as características e condições específicas de cada modalidade contratada.</p>
+<h3>4.2. Pagamentos e processamento</h3>
+<p>As assinaturas dos planos pagos são cobradas de forma recorrente, com periodicidade mensal, por meio da plataforma de pagamentos Mercado Pago.</p>
+<p>O processamento das transações e o gerenciamento dos dados financeiros e das informações dos cartões são realizados pelo Mercado Pago, de acordo com suas próprias políticas de segurança e privacidade. O Almatiê Art não solicita nem armazena os dados completos dos cartões de crédito utilizados nas transações.</p>
+<p>A contratação de uma assinatura implica a autorização para a realização das cobranças recorrentes correspondentes ao plano escolhido.</p>
+<h3>4.3. Renovação automática</h3>
+<p>As assinaturas são renovadas automaticamente ao final de cada período contratado, mediante nova cobrança, permanecendo ativas até que o usuário solicite seu cancelamento.</p>
+<p>O não cancelamento da assinatura antes da próxima data de renovação poderá resultar na cobrança do período seguinte.</p>
+<h3>4.4. Limites de utilização</h3>
+<p>Cada plano possui limites específicos de utilização, que podem ser estabelecidos por dia, mês ou outro período informado na descrição do respectivo plano.</p>
+<p>Os limites são reiniciados conforme o ciclo de utilização estabelecido, não sendo cumulativos. Portanto, eventuais utilizações não realizadas dentro de determinado período não serão transferidas ou adicionadas ao período seguinte.</p>
+<p>O usuário é responsável por acompanhar os limites e as condições de utilização correspondentes ao plano contratado.</p>
+<h3>4.5. Alterações de planos e preços</h3>
+<p>O Almatiê Art poderá atualizar seus planos, funcionalidades, limites de utilização e valores, visando à melhoria contínua dos serviços e à sustentabilidade da plataforma.</p>
+<p>Sempre que uma alteração de preço ou condição comercial afetar assinaturas já contratadas, o usuário será comunicado com antecedência mínima de 30 (trinta) dias.</p>
+<p>As alterações de valores aplicáveis às assinaturas vigentes serão implementadas somente a partir do próximo ciclo de renovação, respeitando as condições legais aplicáveis e os direitos do consumidor.</p>
+<p>As alterações nos planos não implicarão, por si só, a modificação retroativa de períodos já pagos.</p>
+<h2 id="5-cancelamento-e-direito-de-arrependimento">5. Cancelamento e direito de arrependimento</h2>
+<h3>5.1. Cancelamento da assinatura</h3>
+<p>O usuário poderá cancelar sua assinatura a qualquer momento, diretamente pela área "Minha Conta", selecionando a opção "Cancelar assinatura".</p>
+<p>O cancelamento não gera multa ou qualquer cobrança adicional. Após a solicitação, a assinatura permanecerá ativa até o encerramento do período já pago, permitindo que o usuário continue utilizando os recursos e benefícios do plano até essa data.</p>
+<p>Após o encerramento do período contratado, a assinatura será desativada e não serão realizadas novas cobranças ou renovações automáticas.</p>
+<h3>5.2. Direito de arrependimento</h3>
+<p>Nas contratações realizadas pela internet, o consumidor poderá exercer seu direito de arrependimento no prazo de até 7 (sete) dias corridos, contados da assinatura do contrato ou do recebimento do produto ou serviço, conforme o artigo 49 do Código de Defesa do Consumidor, observadas as disposições legais aplicáveis.</p>
+<p>Durante esse prazo, o consumidor poderá desistir da contratação sem necessidade de apresentar justificativa, com direito à restituição integral dos valores pagos, conforme previsto na legislação.</p>
+<p>Para solicitar o exercício do direito de arrependimento, o usuário poderá entrar em contato pelo e-mail:</p>
+<p><strong><a href="mailto:almatie.art@gmail.com">almatie.art@gmail.com</a></strong></p>
+<p>O Almatiê Art realizará o tratamento da solicitação e os procedimentos necessários para a restituição dos valores, observando os prazos e as condições estabelecidos pela legislação vigente e os procedimentos da plataforma de pagamento utilizada.</p>
+<h3>5.3. Cancelamento e reembolso</h3>
+<p>É importante destacar que o cancelamento de uma assinatura impede novas renovações e cobranças, mas não implica automaticamente o reembolso de períodos já pagos.</p>
+<p>Os pedidos de reembolso serão analisados conforme as condições legais aplicáveis, incluindo o direito de arrependimento previsto no artigo 49 do Código de Defesa do Consumidor.</p>
+<h2 id="6-sua-arte-e-direitos-autorais">6. Sua arte e direitos autorais</h2>
+<h3>6.1. Propriedade das artes enviadas pelo usuário</h3>
+<p>O usuário permanece como titular dos direitos autorais sobre as artes, imagens e arquivos de sua própria autoria ou sobre os quais possua autorização de utilização, enviados à plataforma para personalização de produtos e criação de mockups.</p>
+<p>O envio de qualquer arquivo à plataforma não transfere ao Almatiê Art a propriedade intelectual ou os direitos autorais sobre esse material.</p>
+<p>Nas funcionalidades em que o processamento ocorre diretamente no navegador do usuário, sem transmissão dos arquivos aos servidores do Almatiê Art, as artes não são armazenadas pela plataforma. As condições de processamento e armazenamento podem variar conforme a funcionalidade utilizada.</p>
+<h3>6.2. Responsabilidade pelo conteúdo enviado</h3>
+<p>O usuário declara possuir os direitos autorais, licenças ou autorizações necessárias para utilizar, reproduzir e aplicar as imagens, ilustrações, fotografias, logotipos, personagens e demais conteúdos enviados à plataforma.</p>
+<p>O usuário é integralmente responsável pelo conteúdo utilizado, comprometendo-se a não enviar materiais que violem direitos autorais, marcas registradas, direitos de imagem ou quaisquer outros direitos de terceiros, bem como conteúdos cuja utilização seja proibida pela legislação vigente.</p>
+<p>O Almatiê Art não se responsabiliza por utilizações indevidas de materiais protegidos realizadas pelos usuários.</p>
+<h3>6.3. Utilização das imagens geradas</h3>
+<p>As imagens e apresentações geradas por meio das ferramentas de mockup poderão ser utilizadas pelo usuário para divulgação, publicidade, apresentação e comercialização de seus próprios produtos personalizados, respeitando as condições de utilização da plataforma.</p>
+<h3>6.4. Direitos sobre fotografias, cenários e modelos</h3>
+<p>As fotografias, imagens de produtos, cenários, modelos 2D e 3D, elementos gráficos e demais recursos visuais disponibilizados pelo Almatiê Art são protegidos por direitos de propriedade intelectual e possuem utilização autorizada dentro das funcionalidades da plataforma.</p>
+<p>Não é permitido copiar, extrair, revender, redistribuir, compartilhar ou comercializar esses elementos individualmente, nem utilizá-los como banco de imagens independente ou incorporá-los a outras plataformas e serviços sem autorização expressa do Almatiê Art.</p>
+<p>A autorização de utilização das imagens geradas não representa transferência de propriedade intelectual sobre as fotografias, cenários, modelos ou demais elementos pertencentes ao Almatiê Art ou a seus licenciadores.</p>
+<h3>6.5. Artes digitais comercializadas pelo Almatiê Art</h3>
+<p>As artes digitais disponibilizadas para compra na plataforma permanecem protegidas por direitos autorais, sendo sua aquisição uma autorização de utilização conforme as condições e licenças estabelecidas pelo Almatiê Art.</p>
+<p>A compra de uma arte não representa a transferência de sua autoria ou propriedade intelectual ao comprador, nem concede automaticamente o direito de revender, redistribuir, compartilhar ou comercializar o arquivo digital original, salvo quando expressamente autorizado.</p>
+<p>As condições específicas de utilização das artes adquiridas poderão ser complementadas pelas informações apresentadas na página de cada produto.</p>
+<h2 id="7-uso-proibido">7. Uso proibido</h2>
+<p>O usuário compromete-se a utilizar os serviços do Almatiê Art de forma ética, legal e em conformidade com as disposições deste Termo de Uso.</p>
+<p>É expressamente proibido:</p>
+<ul>
+<li>Utilizar a plataforma para atividades ilegais ou para produzir, armazenar ou divulgar conteúdos que violem a legislação vigente.</li>
+<li>Enviar, utilizar ou distribuir materiais que violem direitos autorais, marcas registradas, direitos de imagem ou quaisquer direitos de terceiros.</li>
+<li>Utilizar a plataforma para criar, divulgar ou distribuir conteúdos fraudulentos, discriminatórios, abusivos ou que promovam atividades ilícitas.</li>
+<li>Tentar burlar os limites de utilização, sistemas de créditos, mecanismos de cobrança ou restrições estabelecidas para cada plano.</li>
+<li>Remover, ocultar, modificar ou tentar eliminar marcas d'água aplicadas pela plataforma, quando não houver autorização para isso.</li>
+<li>Compartilhar, comercializar ou disponibilizar credenciais de acesso a terceiros em desacordo com as condições do plano contratado.</li>
+<li>Copiar, extrair, reproduzir ou explorar indevidamente os recursos, imagens, cenários, modelos e funcionalidades disponibilizados na plataforma.</li>
+<li>Tentar acessar áreas restritas, sistemas internos, códigos, bancos de dados ou informações de outros usuários sem autorização.</li>
+</ul>
+<p>O descumprimento destas condições poderá resultar na suspensão temporária ou no encerramento da conta, conforme a gravidade da infração, respeitados os direitos do consumidor e as disposições legais aplicáveis.</p>
+<p>Sempre que possível, o usuário será comunicado sobre a medida adotada e sua respectiva justificativa.</p>
+<h2 id="8-disponibilidade-e-responsabilidade">8. Disponibilidade e responsabilidade</h2>
+<p>O Almatiê Art trabalha continuamente para manter sua plataforma disponível, funcional e segura, buscando oferecer a melhor experiência possível aos usuários.</p>
+<p>Entretanto, poderão ocorrer interrupções temporárias decorrentes de manutenções programadas, atualizações, falhas técnicas, indisponibilidade de serviços de terceiros, problemas de conexão ou situações alheias ao nosso controle.</p>
+<p>Sempre que possível, eventuais manutenções programadas serão comunicadas previamente aos usuários.</p>
+<p>O Almatiê Art não garante que todos os serviços e funcionalidades estarão disponíveis de forma ininterrupta ou livres de falhas, mas compromete-se a adotar medidas razoáveis para solucionar problemas técnicos e restabelecer o funcionamento da plataforma.</p>
+<p>O usuário reconhece que os resultados gerados pelas ferramentas digitais podem apresentar variações decorrentes de fatores técnicos, características dos arquivos enviados, dispositivos utilizados e configurações de visualização.</p>
+<p>O Almatiê Art não será responsável por prejuízos decorrentes de utilização inadequada da plataforma, informações incorretas fornecidas pelo usuário ou situações comprovadamente fora de seu controle, sem prejuízo das responsabilidades que lhe sejam atribuídas pela legislação vigente.</p>
+<p>Nenhuma disposição deste termo tem a finalidade de excluir ou limitar direitos ou responsabilidades que não possam ser afastados por lei, especialmente aqueles previstos no Código de Defesa do Consumidor.</p>
+<h2 id="9-privacidade-e-protecao-de-dados">9. Privacidade e proteção de dados</h2>
+<p>O Almatiê Art respeita a privacidade de seus usuários e adota medidas para proteger as informações pessoais fornecidas durante a utilização da plataforma.</p>
+<p>A coleta, o armazenamento, o tratamento e o compartilhamento de dados pessoais são realizados conforme as condições estabelecidas em nossa Política de Privacidade e em conformidade com a Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018 – LGPD).</p>
+<p>Recomendamos que todos os usuários leiam atentamente nossa Política de Privacidade para compreender quais informações são coletadas, como são utilizadas, armazenadas e protegidas, bem como conhecer seus direitos em relação aos próprios dados pessoais.</p>
+<h2 id="10-legislacao-e-foro">10. Legislação e foro</h2>
+<p>Este Termo de Uso é regido pelas leis da República Federativa do Brasil, especialmente pelo Código de Defesa do Consumidor, pelo Código Civil e pela legislação aplicável à proteção de dados e aos serviços digitais.</p>
+<p>Para eventuais controvérsias decorrentes da utilização da plataforma, será respeitado o foro do domicílio do consumidor, conforme previsto na legislação brasileira, quando aplicável.</p>
+<p>Caso alguma disposição deste termo seja considerada inválida ou inexequível, as demais disposições permanecerão em pleno vigor, na medida permitida pela legislação.</p>
+<h2 id="11-contato">11. Contato</h2>
+<p>Caso tenha dúvidas, sugestões, solicitações ou precise de suporte relacionado aos nossos serviços, entre em contato conosco pelo endereço de e-mail:</p>
+<p><strong><a href="mailto:almatie.art@gmail.com">almatie.art@gmail.com</a></strong></p>
+<p>Será um prazer atender você!</p>
+<p class="ass"><strong>Almatiê Art</strong></p>
+<p class="ass">Gênesis A. Gonçalves<br><small>Fundador e responsável pelo projeto Almatiê Art</small></p>
+<a class="voltar" href="index.html">← Voltar aos mockups</a>
+</main></div>
+<footer>Almatiê Art · <a href="mailto:almatie.art@gmail.com">almatie.art@gmail.com</a> · <a href="termos.html">Termos de uso</a> · <a href="privacidade.html">Política de privacidade</a></footer>
+</body></html>

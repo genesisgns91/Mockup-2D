@@ -268,8 +268,8 @@ function syncFmt(){
 }
 function saveBlob(b,name){const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 /* toda imagem que sai do site passa por aqui: com as assinaturas ligadas, js/conta.js aplica limites, cenas premium e marca d'água */
-const saida=async(b,k=active,n=1,lote=false)=>(b&&window.Conta&&Conta.saida)?Conta.saida(b,k,n,lote):b;
-const cobrando=()=>!!(window.CONTA_CONFIG&&CONTA_CONFIG.ligado&&CONTA_CONFIG.cobrar);
+const saida=async(b,k=active,n=1,lote=false)=>(b&&window.AlmatieConta)?AlmatieConta.saida(b,{premium:PREMIUM_SET.has(k),n,silencioso:lote}):b;
+const cobrando=()=>!!(window.AlmatieConta?AlmatieConta.estado().cobrar&&!AlmatieConta.estado().admin:window.CONTA_CONFIG&&CONTA_CONFIG.cobrar);
 const fileName=(ext)=>`almatie-${mode==='g'?slug(ITEMS[active].name):active}-${pxNow()}px${mode==='g'&&ext==='png'&&$('expArt').checked?'-estampa':''}.${ext}`;
 async function doDownload(type=outFmt){
   if(dlBtn.classList.contains('busy'))return;dlBtn.classList.add('busy');
@@ -315,7 +315,7 @@ async function buildZip(files){
 let batchStop=false,batchBusy=false;
 async function exportBatch(keys,label){
   if(batchBusy)return;if(!keys.length){toast('Nenhum cenário nesta seleção.');return;}
-  if(window.Conta&&Conta.podeLote&&!(await Conta.podeLote(keys)))return;
+  if(window.AlmatieConta&&!(await AlmatieConta.podeLote(keys.length)))return;
   batchBusy=true;batchStop=false;const keep=active,files=[],box=$('batch');
   $('batchTitle').textContent='Gerando '+keys.length+' mockups…';box.hidden=false;
   for(let i=0;i<keys.length&&!batchStop;i++){
@@ -466,6 +466,18 @@ document.addEventListener('keydown',e=>{
   active=first;renderChips();renderGrid();syncFmt();await load(first);
   guiaInicio();
 })();
+
+/* ---------- conta (js/conta.js, compartilhado com o Mockup 3D) ---------- */
+function quandoConta(fn){if(window.AlmatieConta)fn(AlmatieConta);else addEventListener('almatie-conta',()=>fn(AlmatieConta),{once:true});}
+quandoConta(C=>{
+  C.marcarPreview(wrap);
+  const btn=$('contaBtn'),txt=$('contaTxt');let pmAntes=null;
+  const pinta=e=>{btn.hidden=!e.ligado;txt.textContent=e.usuario?e.plano.nome:'Entrar';btn.classList.toggle('logado',!!e.usuario);
+    btn.title=e.usuario?`${e.usuario.email} · plano ${e.plano.nome}`:'Entrar ou criar conta';
+    const pm=e.cobrar&&!e.admin;if(pm!==pmAntes){pmAntes=pm;renderGrid();}};
+  btn.addEventListener('click',()=>C.abrir());
+  C.on(pinta);pinta(C.estado());
+});
 
 /* ---------- barra de ações do celular ---------- */
 function abrirCor(){if(mqDock.matches)openPanel();const cb=$('colorBox');requestAnimationFrame(()=>{cb.scrollIntoView({block:'start',behavior:'smooth'});cb.classList.remove('realce');void cb.offsetWidth;cb.classList.add('realce');});}

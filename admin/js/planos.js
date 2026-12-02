@@ -4,10 +4,11 @@
 window.PlanosAdmin = (() => {
   const $ = (id) => document.getElementById(id);
   const KEY = 'almatie-admin-planos';
-  const PADRAO = { etapa: 0, worker: '', planoPadrao: 'gratis', marcaDagua: 'Almatiê Art · versão grátis', planos: {} };
+  const PADRAO = { etapa: 0, worker: '', planoPadrao: 'gratis', marca: { texto: 'Almatiê', tamanho: 20, margemMm: 5, opacidade: 0.5 }, premium3d: [], planos: {} };
+  const MODELOS_3D = 'https://genesisgns91.github.io/Mockup/modelos.json';   // lista publicada pelo Mockup 3D
   const pub = JSON.parse(JSON.stringify(typeof PLANOS_CFG !== 'undefined' ? PLANOS_CFG : PADRAO));
   let pend = null; try { pend = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { pend = null; }
-  const atual = () => JSON.parse(JSON.stringify(pend || pub));
+  const atual = () => { const c = JSON.parse(JSON.stringify(pend || pub)); c.marca = Object.assign({}, PADRAO.marca, c.marca || {}); c.premium3d = c.premium3d || []; delete c.marcaDagua; return c; };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = (v) => { const t = String(v).trim().replace(',', '.'); return t === '' ? null : Math.max(0, +t || 0); };
   const ETAPAS = [
@@ -21,12 +22,13 @@ window.PlanosAdmin = (() => {
       <legend><input class="pl-nome" value="${esc(p.nome)}" aria-label="Nome do plano"> <code>${esc(id)}</code>${padrao ? ' <span class="pl-pad">plano de quem não assina</span>' : ' <button type="button" class="pl-del" title="Remover este plano">remover</button>'}</legend>
       <div class="pl-g">
         <label>Preço/mês (R$)<input class="pl-preco" inputmode="decimal" value="${padrao ? 0 : esc(String(p.preco).replace(".", ","))}" ${padrao ? 'disabled' : ''}></label>
-        <label>Mockups por mês<input class="pl-mes" inputmode="numeric" value="${p.mes == null ? '' : esc(p.mes)}" placeholder="ilimitado"></label>
-        <label>Mockups por dia<input class="pl-dia" inputmode="numeric" value="${p.dia == null ? '' : esc(p.dia)}" placeholder="ilimitado"></label>
+        <label>Downloads por mês<input class="pl-mes" inputmode="numeric" value="${p.mes == null ? '' : esc(p.mes)}" placeholder="ilimitado"></label>
+        <label>Downloads por dia<input class="pl-dia" inputmode="numeric" value="${p.dia == null ? '' : esc(p.dia)}" placeholder="ilimitado"></label>
       </div>
       <div class="pl-c">
-        <label><input type="checkbox" class="pl-premium" ${p.premium ? 'checked' : ''}> Libera cenas ★ premium</label>
+        <label><input type="checkbox" class="pl-premium" ${p.premium ? 'checked' : ''}> Libera ★ premium (2D e 3D)</label>
         <label><input type="checkbox" class="pl-lote" ${p.lote ? 'checked' : ''}> Baixar em lote (ZIP)</label>
+        <label><input type="checkbox" class="pl-video" ${p.video ? 'checked' : ''}> Vídeos (3D)</label>
         <label><input type="checkbox" class="pl-marca" ${p.marcaDagua ? 'checked' : ''}> Marca d’água</label>
         <label><input type="checkbox" class="pl-dest" ${p.destaque ? 'checked' : ''}> Destacar na tela de planos</label>
       </div>
@@ -37,24 +39,36 @@ window.PlanosAdmin = (() => {
     const c = atual();
     $('plCorpo').innerHTML = `
       <div class="pl-etapas">${ETAPAS.map(([v, t, d]) => `<label class="pl-et${String(c.etapa) === v ? ' on' : ''}"><input type="radio" name="plEtapa" value="${v}" ${String(c.etapa) === v ? 'checked' : ''}><b>${v} · ${t}</b><small>${d}</small></label>`).join('')}</div>
-      <div class="pl-g2">
-        <label>Endereço do worker de assinaturas <input id="plWorker" value="${esc(c.worker)}" placeholder="https://almatie-assinaturas.SEU-USUARIO.workers.dev"></label>
-        <label>Texto da marca d’água <input id="plMarca" value="${esc(c.marcaDagua)}"></label>
+      <label class="pl-w">Endereço do worker de assinaturas <input id="plWorker" value="${esc(c.worker)}" placeholder="https://almatie-assinaturas.SEU-USUARIO.workers.dev"></label>
+      <h3 class="pl-t">Marca d’água <small>(planos com “Marca d’água” marcada · canto inferior direito)</small></h3>
+      <div class="pl-g4">
+        <label>Texto<input id="plMarca" value="${esc(c.marca.texto)}"></label>
+        <label>Tamanho (px numa imagem de 1080 px)<input id="plMarcaT" inputmode="numeric" value="${esc(c.marca.tamanho)}"></label>
+        <label>Distância da borda (mm)<input id="plMarcaM" inputmode="decimal" value="${esc(String(c.marca.margemMm).replace('.', ','))}"></label>
+        <label>Opacidade (%)<input id="plMarcaO" inputmode="numeric" value="${Math.round(c.marca.opacidade * 100)}"></label>
       </div>
+      <canvas id="plMarcaPrev" width="540" height="300" class="pl-prev" title="Prévia numa imagem de 1080 px (mostrada pela metade)"></canvas>
+      <h3 class="pl-t">Planos <small>(os downloads somam o Mockup 2D e o Mockup 3D)</small></h3>
       <div id="plLista">${Object.entries(c.planos).map(([id, p]) => linha(id, p, id === c.planoPadrao)).join('')}</div>
-      <button type="button" class="btn ghost" id="plNovo">＋ Adicionar plano</button>`;
+      <button type="button" class="btn ghost" id="plNovo">＋ Adicionar plano</button>
+      <h3 class="pl-t">Modelos 3D premium <small>(só os planos com “Libera ★ premium” usam; as cenas 2D premium são marcadas com ★ nas miniaturas)</small></h3>
+      <div id="pl3d" class="pl-3d"><p class="hint">Carregando a lista de modelos do Mockup 3D…</p></div>`;
+    desenhaPrevia(); carrega3d(c.premium3d);
   }
   function ler() {
     const c = atual();
     c.etapa = +(document.querySelector('input[name=plEtapa]:checked') || { value: 0 }).value;
-    c.worker = $('plWorker').value.trim(); c.marcaDagua = $('plMarca').value.trim() || 'Almatiê Art';
+    c.worker = $('plWorker').value.trim();
+    c.marca = { texto: $('plMarca').value.trim() || 'Almatiê', tamanho: Math.max(6, num($('plMarcaT').value) || 20), margemMm: num($('plMarcaM').value) ?? 5, opacidade: Math.min(100, Math.max(5, num($('plMarcaO').value) || 50)) / 100 };
+    const l3 = document.querySelectorAll('#pl3d input[type=checkbox]');
+    if (l3.length) c.premium3d = [...l3].filter((x) => x.checked).map((x) => x.value);
     c.planos = {};
     document.querySelectorAll('#plLista .pl').forEach((f) => {
       const q = (s) => f.querySelector(s), id = f.dataset.id;
       c.planos[id] = {
         nome: q('.pl-nome').value.trim() || id, preco: id === c.planoPadrao ? 0 : num(q('.pl-preco').value) || 0,
         mes: num(q('.pl-mes').value), dia: num(q('.pl-dia').value),
-        premium: q('.pl-premium').checked, marcaDagua: q('.pl-marca').checked, lote: q('.pl-lote').checked, destaque: q('.pl-dest').checked,
+        premium: q('.pl-premium').checked, marcaDagua: q('.pl-marca').checked, lote: q('.pl-lote').checked, video: q('.pl-video').checked, destaque: q('.pl-dest').checked,
         itens: q('.pl-itens').value.split('\n').map((x) => x.trim()).filter(Boolean),
       };
     });
@@ -74,6 +88,29 @@ window.PlanosAdmin = (() => {
   $('btnPlanos').onclick = abrir;
   $('plFechar').onclick = () => { $('plModal').hidden = true; };
   $('plModal').onclick = (e) => { if (e.target === $('plModal')) $('plModal').hidden = true; };
+  /* prévia da marca d'água numa imagem de 1080 px */
+  function desenhaPrevia() {
+    const cv = $('plMarcaPrev'); if (!cv) return;
+    const g = cv.getContext('2d'), w = cv.width, h = cv.height, k = 0.5;           // 540 px de tela = 1080 px de imagem
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#c9b7a6'); gr.addColorStop(1, '#5d4a5f'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff6'; g.fillRect(w * 0.3, h * 0.15, w * 0.4, h * 0.7);
+    const t = $('plMarca').value || 'Almatiê', tam = (num($('plMarcaT').value) || 20) * k, mg = (num($('plMarcaM').value) ?? 5) * 96 / 25.4 * k, op = Math.min(100, Math.max(5, num($('plMarcaO').value) || 50)) / 100;
+    g.font = `600 ${tam}px Georgia, serif`; g.textAlign = 'right'; g.lineWidth = Math.max(1, tam / 12); g.lineJoin = 'round';
+    g.strokeStyle = `rgba(0,0,0,${op * 0.55})`; g.strokeText(t, w - mg, h - mg); g.fillStyle = `rgba(255,255,255,${op})`; g.fillText(t, w - mg, h - mg);
+  }
+  $('plCorpo').addEventListener('input', (e) => { if (/^plMarca/.test(e.target.id)) desenhaPrevia(); });
+  /* lista dos modelos 3D publicada pelo Mockup 3D (modelos.json) */
+  async function carrega3d(marcados) {
+    const box = $('pl3d');
+    try {
+      const r = await fetch(MODELOS_3D + '?t=' + Date.now()); if (!r.ok) throw 0;
+      const lista = await r.json(), grupos = {};
+      lista.forEach((m) => { (grupos[m.grupo || 'Outros'] = grupos[m.grupo || 'Outros'] || []).push(m); });
+      box.innerHTML = Object.entries(grupos).map(([g, ms]) => `<fieldset><legend>${esc(g)}</legend>${ms.map((m) => `<label title="${esc(m.id)}"><input type="checkbox" value="${esc(m.id)}" ${marcados.includes(m.id) ? 'checked' : ''}>${m.thumb ? `<img src="${esc(m.thumb)}" alt="" loading="lazy">` : ''}<span>${esc(m.nome)}</span></label>`).join('')}</fieldset>`).join('');
+    } catch (e) {
+      box.innerHTML = `<p class="hint err">Não consegui ler a lista de modelos do Mockup 3D (${esc(MODELOS_3D)}). Ela aparece depois que o Mockup 3D atualizado for publicado. Os modelos já marcados continuam valendo.</p>`;
+    }
+  }
   $('plCorpo').addEventListener('change', (e) => {
     if (e.target.name === 'plEtapa') document.querySelectorAll('.pl-et').forEach((l) => l.classList.toggle('on', l.contains(e.target)));
   });
@@ -99,7 +136,8 @@ window.PlanosAdmin = (() => {
 
   return {
     pendente: () => !!pend,
-    arquivo: () => ({ name: 'data/planos.js', data: `/* Planos e cobranças — gerado pelo admin (botão "Planos e cobranças"). Não precisa editar à mão.
+    arquivo: () => ({ name: 'data/planos.js', data: `/* Planos e cobranças — gerado pelo admin do Mockup 2D (botão "Planos e cobranças"). Não precisa editar à mão.
+   Vale para o Mockup 2D E o Mockup 3D (uma conta, uma assinatura, os downloads somam nos dois).
    etapa 0 = desligado (site como hoje) · 1 = contas sem cobrança (tudo liberado, uso contado) · 2 = cobrando.
    Limites vazios (null) = ilimitado. O worker de assinaturas lê os PREÇOS deste arquivo. */
 const PLANOS_CFG=${JSON.stringify(pend)};
