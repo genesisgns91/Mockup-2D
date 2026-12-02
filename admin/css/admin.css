@@ -194,17 +194,3 @@ button{cursor:pointer}
 .pl-c{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font-size:12.5px}
 .pl-c label{display:flex;gap:5px;align-items:center}
 .hint.err{color:var(--bad);font-weight:600}
-
-.pl-w{display:grid;gap:4px;font-size:12px;color:var(--muted);margin-bottom:6px}
-.pl-w input{border:1px solid var(--line);border-radius:9px;padding:7px 9px;font:inherit;color:var(--ink)}
-.pl-t{font:700 14px Georgia,serif;margin:16px 0 8px}.pl-t small{font:400 11.5px Inter,system-ui,sans-serif;color:var(--muted)}
-.pl-g4{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:8px}
-.pl-g4 label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
-.pl-g4 input{border:1px solid var(--line);border-radius:9px;padding:7px 9px;font:inherit;color:var(--ink);min-width:0;width:100%}
-.pl-g4 label{min-width:0}
-.pl-prev{display:block;width:270px;height:150px;border-radius:10px;margin-top:8px;border:1px solid var(--line)}
-.pl-3d fieldset{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:6px}
-.pl-3d legend{font-size:12px;font-weight:700;padding:0 4px}
-.pl-3d label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:4px 8px 4px 4px;font-size:12px;cursor:pointer;background:#fff}
-.pl-3d label:has(input:checked){border-color:#f6b500;background:#fff8e1}
-.pl-3d img{width:34px;height:34px;object-fit:cover;border-radius:7px;background:#f4f0f4}

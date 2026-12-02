@@ -474,10 +474,36 @@ dialog{border:0;border-radius:18px;padding:0;width:min(760px,94vw);max-height:86
 }
 @media(max-width:380px){.dock button{font-size:10.5px}.top-actions .btn{min-width:36px;padding:8px}}
 
-/* ---------- conta (a janela e os estilos dela vêm de js/conta.js) ---------- */
+/* ---------- conta e planos (só aparece com as assinaturas ligadas) ---------- */
 #contaBtn.logado{background:#fbe9f3;color:#a3307a}
 .thumb .pm{position:absolute;top:5px;right:6px;z-index:2;width:22px;height:22px;border-radius:50%;background:#f6b500;color:#fff;display:grid;place-items:center;font-size:12px;box-shadow:0 2px 6px #0003}
-@media(max-width:760px){#contaBtn .txt{display:none}#contaBtn{padding:10px}}
+#contaDlg{width:min(460px,94vw)}
+#contaDlg[data-tela=planos]{width:min(860px,96vw)}
+.ct-aviso{margin:12px 18px 0;padding:10px 12px;border-radius:12px;background:#fff4dc;color:#7a5200;font-size:13px;font-weight:600}
+.ct-body{padding:16px 18px 18px;display:grid;gap:10px}
+.ct-body input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px}
+.ct-google{background:#fff;border:1px solid #dadce0;color:#3c4043;min-height:46px}
+.ct-google:hover{background:#f8f9fa}
+.ct-ou{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}.ct-ou:before,.ct-ou:after{content:"";flex:1;border-top:1px solid var(--line)}
+.ct-row{display:flex;gap:8px;flex-wrap:wrap}.ct-row .btn{flex:1;min-height:44px}
+.ct-link{border:0;background:none;color:var(--purple);text-decoration:underline;font-size:12.5px;justify-self:start;padding:0}
+.ct-msg{min-height:1em;margin:0;font-size:12.5px;color:#4a7a3a}.ct-msg.err{color:#b3261e}
+.ct-legal{margin:0;font-size:11.5px;color:var(--muted)}.ct-legal a{color:var(--purple)}
+.ct-user b{display:block;font-size:15px}.ct-user small{color:var(--muted)}
+.ct-plano{border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:2px}
+.ct-plano span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.ct-plano b{font:700 20px Georgia,serif;color:#9b2f6f}.ct-plano small{color:var(--muted)}
+.ct-uso{display:grid;gap:6px}.ct-uso-t{display:flex;justify-content:space-between;font-size:13px}.ct-uso small{color:var(--muted);font-size:12px}
+.ct-planos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding:16px 18px}
+.ct-card{position:relative;border:1px solid var(--line);border-radius:18px;padding:18px 16px 16px;display:flex;flex-direction:column;gap:8px;background:#fff}
+.ct-card.dest{border-color:#e7a5c8;box-shadow:0 14px 34px #d83b8722}
+.ct-card.atual{background:#fbf6fa}
+.ct-card>b{font:700 18px Georgia,serif}
+.ct-preco{font-size:26px;font-weight:800;color:#9b2f6f}.ct-preco small{font-size:13px;color:var(--muted);font-weight:600}
+.ct-card ul{margin:0;padding:0 0 0 18px;font-size:13px;color:#4c3d57;flex:1;display:grid;gap:3px;align-content:start}
+.ct-card .btn{min-height:44px}
+.ct-sel{position:absolute;top:-10px;right:14px;background:var(--grad);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:3px 10px}
+.ct-tag{align-self:flex-start;font-size:12px;font-weight:700;color:#1f9d5a;background:#e7f6ee;border-radius:99px;padding:4px 10px}
+@media(max-width:760px){#contaDlg{max-height:calc(100dvh - 20px)}#contaBtn .txt{display:none}#contaBtn{padding:10px}}
 #colorBox.realce{animation:realce 1.6s var(--ease)}
 @keyframes realce{0%,60%{box-shadow:0 0 0 3px #d83b8755;border-radius:12px}100%{box-shadow:0 0 0 0 #d83b8700}}
 @media(min-width:761px){
@@ -485,8 +511,3 @@ dialog{border:0;border-radius:18px;padding:0;width:min(760px,94vw);max-height:86
   .guia-l{grid-template-columns:repeat(3,1fr)}
   .guia-h{padding-bottom:6px}
 }
-
-/* link para o Mockup 3D (as duas ferramentas são um aplicativo só) */
-#link3d{text-decoration:none;gap:6px}
-#link3d .t3d{display:grid;place-items:center;min-width:24px;height:20px;border-radius:6px;background:var(--grad);color:#fff;font-size:11px;font-weight:800;padding:0 4px}
-@media(max-width:1100px){#link3d .txt{display:none}}

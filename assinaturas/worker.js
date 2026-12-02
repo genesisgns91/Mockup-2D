@@ -2,8 +2,6 @@
    Worker de ASSINATURAS do Almatiê Art (Cloudflare Workers, plano gratuito)
    Worker NOVO e SEPARADO: não altera nenhum dos workers que você já usa em outros sites.
 
-   Uma assinatura vale para o Mockup 2D e o Mockup 3D (mesmo Firebase, mesmo registro em assinantes/{uid}).
-
    Rotas
      GET  /             → "ok" (teste rápido)
      POST /assinar      → cria a assinatura no Mercado Pago e devolve o link de pagamento   (cliente logado)
@@ -45,7 +43,7 @@ export default {
 /* ---------------- rotas ---------------- */
 async function assinar(req, env) {
   const u = await usuarioDoToken(req, env);
-  const { plano, voltar } = await req.json().catch(() => ({}));
+  const { plano } = await req.json().catch(() => ({}));
   const cfg = await planosDoSite(env), P = cfg.planos && cfg.planos[plano];
   if (cfg.etapa < 2) throw falha(403, 'As assinaturas ainda não foram abertas.');
   if (!P || !(P.preco > 0)) throw falha(400, 'Plano inválido.');
@@ -54,7 +52,7 @@ async function assinar(req, env) {
     reason: 'Almatiê Art ' + P.nome,
     external_reference: u.uid + '|' + plano,
     payer_email: u.email,
-    back_url: voltaPara(env, voltar) + 'assinatura=ok',
+    back_url: env.SITE_URL + (env.SITE_URL.includes('?') ? '&' : '?') + 'assinatura=ok',
     auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: P.preco, currency_id: 'BRL' },
     status: 'pending',
   });
@@ -98,14 +96,6 @@ async function sincronizar(env, pre) {
     proximaCobranca: pre.next_payment_date || null,
     valor: pre.auto_recurring ? pre.auto_recurring.transaction_amount : null,
   });
-}
-
-/* volta para a página onde o cliente clicou em "Assinar" (Mockup 2D ou 3D), só se for um endereço permitido */
-function voltaPara(env, voltar) {
-  const ok = (env.ORIGENS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  let u = env.SITE_URL;
-  try { const v = new URL(voltar); if (ok.includes(v.origin)) u = v.origin + v.pathname; } catch (e) { /* usa SITE_URL */ }
-  return u + (u.includes('?') ? '&' : '?');
 }
 
 /* lê data/planos.js publicado no site (o admin edita; só quem tem acesso ao GitHub consegue mudar) */
