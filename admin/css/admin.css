@@ -12,7 +12,7 @@ button{cursor:pointer}
 /* topo */
 .top{height:58px;flex:none;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px;gap:12px}
 .brand{display:flex;align-items:center;gap:10px}
-.mark{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#e34b94,#8d43a5);display:grid;place-items:center;color:#fff;font:700 21px Georgia,serif}
+.mark{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 4px #8d43a533)}
 .mark.big{width:56px;height:56px;font-size:32px;margin:0 auto 10px}
 .name{font:700 18px Georgia,serif;color:#b6337d;line-height:1.05}
 .sub{font-size:11px;color:var(--muted)}

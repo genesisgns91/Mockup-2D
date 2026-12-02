@@ -4,11 +4,12 @@
 window.PlanosAdmin = (() => {
   const $ = (id) => document.getElementById(id);
   const KEY = 'almatie-admin-planos';
-  const PADRAO = { etapa: 0, worker: '', planoPadrao: 'gratis', marca: { texto: 'Almatiê', tamanho: 20, margemMm: 5, opacidade: 0.5 }, premium3d: [], planos: {} };
+  const WORKER_PADRAO = 'https://almatie-assinaturas.almatie-stock.workers.dev';
+  const PADRAO = { etapa: 0, worker: WORKER_PADRAO, planoPadrao: 'gratis', marca: { texto: 'Almatiê', tamanho: 20, margemMm: 5, opacidade: 0.5 }, premium3d: [], planos: {} };
   const MODELOS_3D = 'https://genesisgns91.github.io/Mockup/modelos.json';   // lista publicada pelo Mockup 3D
   const pub = JSON.parse(JSON.stringify(typeof PLANOS_CFG !== 'undefined' ? PLANOS_CFG : PADRAO));
   let pend = null; try { pend = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { pend = null; }
-  const atual = () => { const c = JSON.parse(JSON.stringify(pend || pub)); c.marca = Object.assign({}, PADRAO.marca, c.marca || {}); c.premium3d = c.premium3d || []; delete c.marcaDagua; return c; };
+  const atual = () => { const c = JSON.parse(JSON.stringify(pend || pub)); c.marca = Object.assign({}, PADRAO.marca, c.marca || {}); c.premium3d = c.premium3d || []; if (!c.worker) c.worker = WORKER_PADRAO; delete c.marcaDagua; return c; };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = (v) => { const t = String(v).trim().replace(',', '.'); return t === '' ? null : Math.max(0, +t || 0); };
   const ETAPAS = [
