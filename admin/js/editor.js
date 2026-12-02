@@ -457,7 +457,7 @@
   /* ================= canecas: área da arte (geometria de cada caneca) =================
      Mesmo modelo do site (js/mugs.js): cilindro com centro cx, raio R, topo yTopC (curva ryT), base yBotC (curva ryB),
      girado em 'rot' graus em volta de (cx, meio). A prévia enrola a arte de exemplo igual ao site. */
-  const MFW = 1061, MFH = 480, M_GAP = 32 * Math.PI / 180, M_M0 = .008, M_M1 = .0092;
+  const MFW = 1061, MFH = 480, M_GAP = 32 * Math.PI / 180, M_M0 = 0, M_M1 = 0;   // igual ao site (margem 0)
   let arteFrame = null;
   (async () => {
     try {
@@ -489,8 +489,10 @@
       for (const [ux, uy] of [[m.cx - m.R - 8, m.yTopC - m.ryT - 8], [m.cx + m.R + 8, m.yTopC - m.ryT - 8], [m.cx - m.R - 8, m.yBotC + 8], [m.cx + m.R + 8, m.yBotC + 8]]) { const [ix, iy] = mugImg(m, ux, uy); bx0 = Math.min(bx0, ix); bx1 = Math.max(bx1, ix); by0 = Math.min(by0, iy); by1 = Math.max(by1, iy); }
       const x0 = Math.max(0, Math.floor(bx0)), x1 = Math.min(W - 1, Math.ceil(bx1)), y0 = Math.max(0, Math.floor(by0)), y1 = Math.min(H - 1, Math.ceil(by1)), w = x1 - x0 + 1, h = y1 - y0 + 1;
       if (w < 2 || h < 2) continue;
-      const id = new ImageData(w, h), o = id.data;
+      const id = new ImageData(w, h), o = id.data, A = E.alpha;
+      if (m.env) { previaCurvas(m, g, hnd, np, hw, off, kAsp); continue; }
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        if (A && A[y * W + x] < 8) continue;                    // a arte só aparece sobre o produto (como no site)
         const [xu, yu] = mugUp(m, x + .5, y + .5); let s = (xu - m.cx) / m.R, uu;
         if (np >= 3) {                                         // 3 canecas: frente inteira com arte, na proporção certa (igual ao site)
           if (Math.abs(s) >= 1) { if ((Math.abs(s) - 1) * m.R > 3.5) continue; s = Math.sign(s) * .9995; }
@@ -507,19 +509,41 @@
         const k = Math.sqrt(1 - s * s), yT = m.yTopC - m.ryT * (1 - k), yB = m.yBotC - m.ryB * (1 - k), v = (yu - yT) / (yB - yT);
         if (v < M_M0 || v > 1 - M_M1) continue;
         const fx = Math.min(MFW - 1, Math.max(0, (off + uu * hw) | 0)), fy = Math.min(MFH - 1, Math.max(0, ((v - M_M0) / vs * MFH) | 0)), j = (fy * MFW + fx) * 4, q = ((y - y0) * w + (x - x0)) * 4;
-        o[q] = arteFrame[j]; o[q + 1] = arteFrame[j + 1]; o[q + 2] = arteFrame[j + 2]; o[q + 3] = arteFrame[j + 3] * .96;
+        o[q] = arteFrame[j]; o[q + 1] = arteFrame[j + 1]; o[q + 2] = arteFrame[j + 2]; o[q + 3] = arteFrame[j + 3] * .96 * (A ? A[y * W + x] / 255 : 1);
       }
       const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(id, 0, 0);
       g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(c, x0, y0); g.restore();
     }
   }
+  /* prévia no modo Curvas: mesmo mapa do site (js/envelope.js) */
+  function previaCurvas(m, g, hnd, np, hw, off, kAsp) {
+    const W = E.W, H = E.H, A = E.alpha, span = Math.PI - M_GAP, [t0, t1] = Envelope.arco(hnd, M_GAP), ext = { l: hnd >= 0 ? 4 : 0, r: hnd <= 0 ? 4 : 0 };
+    const M = Envelope.map(m.env, t0, t1, 1, W, H, ext), id = new ImageData(M.w, M.h), o = id.data;
+    const tk = kAsp * Math.min(1, (MFW - 1) / (kAsp * (t1 - t0))), c0 = Math.min(MFW - 1 - tk * t1, Math.max(-tk * t0, ((m.part || 0) + .5) * hw));
+    for (let q = 0; q < M.w * M.h; q++) {
+      const th = M.TH[q]; if (th !== th) continue;
+      const x = M.x0 + q % M.w, y = M.y0 + ((q / M.w) | 0), a = A ? A[y * W + x] : 255; if (a < 8) continue;
+      let uu;
+      if (np >= 3) { const ax = c0 + th * tk; if (ax < 0 || ax > MFW - 1) continue; uu = (ax - off) / hw; }
+      else if (hnd === 0) uu = (th + Math.PI / 2) / Math.PI;
+      else { const d = -hnd > 0 ? Math.PI / 2 - th : th + Math.PI / 2; if (d > span + 1e-6) continue; const t = d / span; uu = hnd < 0 ? 1 - t : t; }
+      const fx = Math.min(MFW - 1, Math.max(0, (off + uu * hw) | 0)), fy = Math.min(MFH - 1, Math.max(0, (M.V[q] * MFH) | 0)), j = (fy * MFW + fx) * 4, k = q * 4;
+      o[k] = arteFrame[j]; o[k + 1] = arteFrame[j + 1]; o[k + 2] = arteFrame[j + 2]; o[k + 3] = arteFrame[j + 3] * .96 * a / 255;
+    }
+    const c = document.createElement('canvas'); c.width = M.w; c.height = M.h; c.getContext('2d').putImageData(id, 0, 0);
+    g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(c, M.x0, M.y0); g.restore();
+  }
+  /* modo Curvas: um ponto por nó (t0…tn em cima, b0…bn embaixo), mover (✥) no centro */
+  const envCentro = (e) => { const P = e.top.concat(e.bot); return [P.reduce((a, p) => a + p[0], 0) / P.length, P.reduce((a, p) => a + p[1], 0) / P.length]; };
   function mugAlcas(m) {
+    if (m.env) { const [cx, cy] = envCentro(m.env); return [['mover', cx, cy], ...m.env.top.map((p, i) => ['t' + i, p[0], p[1]]), ...m.env.bot.map((p, i) => ['b' + i, p[0], p[1]])]; }
     const o = hndOf(m) === 0 ? 1 : -hndOf(m), mid = (m.yTopC + m.yBotC) / 2, rz = Math.max(46, (m.yBotC - m.yTopC) * .16);
     return [['mover', m.cx, mid], ['Re', m.cx - m.R, mid], ['Rd', m.cx + m.R, mid], ['tC', m.cx, m.yTopC], ['tL', m.cx + o * m.R, m.yTopC - m.ryT],
       ['bC', m.cx, m.yBotC], ['bL', m.cx + o * m.R, m.yBotC - m.ryB], ['rot', m.cx, m.yTopC - m.ryT - rz]].map(([id, u, v]) => [id, ...mugImg(m, u, v)]);
   }
   function contornoCaneca(x, m) {
     x.beginPath();
+    if (m.env) { const T = Envelope.curve(m.env.top), B = Envelope.curve(m.env.bot).reverse(); T.concat(B).forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); return; }
     for (let i = 0; i <= 40; i++) { const s = -1 + i / 20, k = Math.sqrt(Math.max(0, 1 - s * s)), [a, b] = mugImg(m, m.cx + s * m.R, m.yTopC - m.ryT * (1 - k)); i ? x.lineTo(a, b) : x.moveTo(a, b); }
     for (let i = 0; i <= 40; i++) { const s = 1 - i / 20, k = Math.sqrt(Math.max(0, 1 - s * s)), [a, b] = mugImg(m, m.cx + s * m.R, m.yBotC - m.ryB * (1 - k)); x.lineTo(a, b); }
     x.closePath();
@@ -529,8 +553,19 @@
     E.mugs.forEach((m, i) => {
       const sel = i === E.mugSel; contornoCaneca(x, m);
       x.lineWidth = 3.5 * k; x.strokeStyle = '#fff'; x.stroke(); x.lineWidth = 1.8 * k; x.setLineDash(sel ? [] : [8 * k, 6 * k]); x.strokeStyle = sel ? '#873fa0' : '#666'; x.stroke(); x.setLineDash([]);
-      const hx = mugImg(m, m.cx - hndOf(m) * -1 * (m.R + 26), (m.yTopC + m.yBotC) / 2);   // seta indicando o lado da alça
       x.fillStyle = sel ? '#873fa0' : '#666'; x.font = `bold ${15 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      if (m.env) {                                               // modo Curvas: nós quadrados (o selecionado fica cheio)
+        const bl = m.env.bot, [lx, ly] = [(bl[0][0] + bl[bl.length - 1][0]) / 2, Math.max(...bl.map((p) => p[1])) + 26];
+        x.fillText(`Caneca ${i + 1} · curvas`, lx, ly);
+        if (!sel) return;
+        for (const [id, hx2, hy2] of mugAlcas(m)) {
+          x.beginPath(); if (id === 'mover') x.arc(hx2, hy2, 10 * k, 0, 7); else x.rect(hx2 - 6 * k, hy2 - 6 * k, 12 * k, 12 * k);
+          const on = id === E.noSel; x.fillStyle = id === 'mover' || on ? '#873fa0' : '#fff'; x.fill(); x.lineWidth = 2.2 * k; x.strokeStyle = id === 'mover' || on ? '#fff' : '#873fa0'; x.stroke();
+          if (id === 'mover') { x.fillStyle = '#fff'; x.font = `bold ${12 * k}px sans-serif`; x.fillText('✥', hx2, hy2 + .5 * k); }
+        }
+        return;
+      }
+      const hx = mugImg(m, m.cx - hndOf(m) * -1 * (m.R + 26), (m.yTopC + m.yBotC) / 2);   // seta indicando o lado da alça
       const [lx, ly] = mugImg(m, m.cx, m.yBotC + 22); x.fillText(`Caneca ${i + 1}`, lx, ly + 6 * k); if (hndOf(m)) x.fillText(hndOf(m) > 0 ? '⟩ alça' : 'alça ⟨', hx[0] + hndOf(m) * 14 * k, hx[1]); else { const [ax, ay] = mugImg(m, m.cx, m.yTopC - m.ryT - 14); x.fillText('alça atrás', ax, ay); }
       if (!sel) return;
       const al = mugAlcas(m), r = al.find((a) => a[0] === 'rot'), tc = al.find((a) => a[0] === 'tC');
@@ -544,16 +579,37 @@
     });
   }
   function alcaSob(x, y) { const m = E.mugs && E.mugs[E.mugSel]; if (!m) return null; const r = 13 / Z.z; for (const [id, hx, hy] of mugAlcas(m)) if (Math.hypot(hx - x, hy - y) < r) return id; return null; }
-  function canecaSob(x, y) { if (!E.mugs) return -1; for (let i = E.mugs.length - 1; i >= 0; i--) { const q = E.mugs[i], [u, v] = mugUp(q, x, y); if (Math.abs(u - q.cx) <= q.R && v >= q.yTopC - q.ryT && v <= q.yBotC) return i; } return -1; }
-  function cursorCaneca(x, y) { const a = alcaSob(x, y); if (a) return { mover: 'move', Re: 'ew-resize', Rd: 'ew-resize', tC: 'ns-resize', bC: 'ns-resize', tL: 'ns-resize', bL: 'ns-resize', rot: 'grab' }[a]; return canecaSob(x, y) >= 0 ? 'move' : 'default'; }
+  function dentroEnv(e, x, y) { const P = Envelope.curve(e.top).concat(Envelope.curve(e.bot).reverse()); let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; }
+  function canecaSob(x, y) { if (!E.mugs) return -1; for (let i = E.mugs.length - 1; i >= 0; i--) { const q = E.mugs[i]; if (q.env) { if (dentroEnv(q.env, x, y)) return i; continue; } const [u, v] = mugUp(q, x, y); if (Math.abs(u - q.cx) <= q.R && v >= q.yTopC - q.ryT && v <= q.yBotC) return i; } return -1; }
+  function cursorCaneca(x, y) { const a = alcaSob(x, y); if (a && /^[tb]\d/.test(a)) return 'crosshair'; if (a) return { mover: 'move', Re: 'ew-resize', Rd: 'ew-resize', tC: 'ns-resize', bC: 'ns-resize', tL: 'ns-resize', bL: 'ns-resize', rot: 'grab' }[a]; return canecaSob(x, y) >= 0 ? 'move' : 'default'; }
   function mugDown(x, y) {
     if (!E.mugs || !E.mugs.length) { toast('Nenhuma caneca marcada ainda: use “Recalcular com IA” ou “+ Caneca”.'); return; }
     let id = alcaSob(x, y);
     if (!id) { const i = canecaSob(x, y); if (i < 0) return; E.mugSel = i; id = 'mover'; painelCanecas(); }
-    guardaCanecas(); drag = { t: 'mug', id, m0: { ...E.mugs[E.mugSel] }, p0: [x, y] }; overlay();
+    if (/^[tb]\d/.test(id)) E.noSel = id;
+    guardaCanecas(); drag = { t: 'mug', id, m0: JSON.parse(JSON.stringify(E.mugs[E.mugSel])), p0: [x, y] }; overlay();
   }
+  /* duplo clique numa curva: novo ponto ali (modo Curvas). Duplo clique num ponto: remove (mínimo 2 por curva) */
+  function mugDuplo(x, y) {
+    const m = E.mugs && E.mugs[E.mugSel]; if (!m || !m.env) return false;
+    const id = alcaSob(x, y);
+    if (id && /^[tb]\d/.test(id)) { const L = m.env[id[0] === 't' ? 'top' : 'bot']; if (L.length <= 2) { toast('Cada curva precisa de pelo menos 2 pontos.'); return true; } guardaCanecas(); L.splice(+id.slice(1), 1); E.noSel = null; E.mugsMudou = E.dirty = true; painel(); render(); return true; }
+    let melhor = null;
+    for (const nome of ['top', 'bot']) { const C = Envelope.curve(m.env[nome], 16); C.forEach((p, k) => { const d = Math.hypot(p[0] - x, p[1] - y); if (!melhor || d < melhor.d) melhor = { d, nome, k, p }; }); }
+    if (!melhor || melhor.d > 14 / Z.z) return false;
+    const L = m.env[melhor.nome], pos = Math.min(L.length - 1, Math.floor(melhor.k / 16) + 1);
+    guardaCanecas(); L.splice(pos, 0, [Math.round(melhor.p[0] * 10) / 10, Math.round(melhor.p[1] * 10) / 10]); E.noSel = melhor.nome[0] + pos; E.mugsMudou = E.dirty = true; painel(); render();
+    return true;
+  }
+
   function mugMove(x, y, fino) {
     const d = drag, m0 = d.m0, m = E.mugs[E.mugSel], [u, v] = mugUp(m0, x, y), [, v0] = mugUp(m0, d.p0[0], d.p0[1]), lim = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
+    if (m.env) {
+      const dx = x - d.p0[0], dy = y - d.p0[1];
+      if (d.id === 'mover') { m.env.top = m0.env.top.map((p) => [p[0] + dx, p[1] + dy]); m.env.bot = m0.env.bot.map((p) => [p[0] + dx, p[1] + dy]); Object.assign(m, { cx: m0.cx + dx, yTopC: m0.yTopC + dy, yBotC: m0.yBotC + dy }); }
+      else { const L = d.id[0] === 't' ? 'top' : 'bot', i = +d.id.slice(1), P0 = m0.env[L][i]; m.env[L][i] = fino ? [P0[0], P0[1] + dy] : [P0[0] + dx, P0[1] + dy]; }   // Shift: só na vertical
+      E.mugsMudou = true; render(); return;
+    }
     switch (d.id) {
       case 'mover': Object.assign(m, { cx: m0.cx + x - d.p0[0], yTopC: m0.yTopC + y - d.p0[1], yBotC: m0.yBotC + y - d.p0[1] }); break;
       case 'Re': case 'Rd': m.R = Math.max(12, Math.abs(u - m0.cx)); break;
@@ -565,7 +621,22 @@
     }
     E.mugsMudou = true; render();
   }
-  const arred = (m) => { for (const k of ['cx', 'R', 'yTopC', 'ryT', 'yBotC', 'ryB']) m[k] = Math.round(m[k] * 10) / 10; m.rot = Math.round((m.rot || 0) * 100) / 100; return m; };
+  const arred = (m) => { for (const k of ['cx', 'R', 'yTopC', 'ryT', 'yBotC', 'ryB']) m[k] = Math.round(m[k] * 10) / 10; m.rot = Math.round((m.rot || 0) * 100) / 100; if (m.env) for (const L of [m.env.top, m.env.bot]) L.forEach((p) => { p[0] = Math.round(p[0] * 10) / 10; p[1] = Math.round(p[1] * 10) / 10; }); return m; };
+  /* comandos de texto no modo Curvas: as mesmas operações aplicadas aos pontos */
+  function opsCurvas(m, campo, d) {
+    const e = m.env, all = e.top.concat(e.bot), [cx, cy] = envCentro(e);
+    const curva = (L, dd) => { const a = L[0], b = L[L.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1; L.forEach((p) => { const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, k = Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)); p[1] += dd * k; }); };
+    switch (campo) {
+      case 'x': all.forEach((p) => { p[0] += d; }); break; case 'y': all.forEach((p) => { p[1] += d; }); break;
+      case 'largura': { const W0 = Math.max(...all.map((p) => p[0])) - Math.min(...all.map((p) => p[0])), f = (W0 + d) / (W0 || 1); all.forEach((p) => { p[0] = cx + (p[0] - cx) * f; }); break; }
+      case 'altura': e.top.forEach((p) => { p[1] -= d / 2; }); e.bot.forEach((p) => { p[1] += d / 2; }); break;
+      case 'topo': e.top.forEach((p) => { p[1] += d; }); break; case 'base': e.bot.forEach((p) => { p[1] += d; }); break;
+      case 'curvaTopo': curva(e.top, d); break; case 'curvaBase': curva(e.bot, d); break;
+      case 'giro': { const f = d * Math.PI / 180, c = Math.cos(f), sn = Math.sin(f); all.forEach((p) => { const dx = p[0] - cx, dy = p[1] - cy; p[0] = cx + dx * c - dy * sn; p[1] = cy + dx * sn + dy * c; }); break; }
+      default: return false;
+    }
+    return true;
+  }
   function mugFim() { E.mugs.forEach(arred); E.dirty = true; painel(); render(); }
 
   /* comandos de texto: frases simples são entendidas aqui mesmo; o resto vai para a IA de texto (Groq) */
@@ -618,6 +689,7 @@
       for (const op of j.ops || []) {
         let d = op.delta != null ? +op.delta : pxDe(m, op); if (!isFinite(d) || !d) continue;
         d = op.campo === 'giro' ? Math.max(-45, Math.min(45, d)) : Math.max(-600, Math.min(600, d));
+        if (m.env) { if (opsCurvas(m, op.campo, d)) feito.push(`${NOMES_OP[op.campo]} ${d > 0 ? '+' : ''}${op.campo === 'giro' ? d.toFixed(1) + '°' : Math.round(d) + ' px'}`); continue; }
         switch (op.campo) {
           case 'x': m.cx += d; break; case 'y': m.yTopC += d; m.yBotC += d; break;
           case 'largura': m.R = Math.max(12, m.R + d / 2); break; case 'altura': m.yTopC -= d / 2; m.yBotC += d / 2; break;
@@ -655,6 +727,8 @@
     $('mugLista').innerHTML = n ? E.mugs.map((m, i) => `<button type="button" class="chip${i === E.mugSel ? ' on' : ''}" data-i="${i}">Caneca ${i + 1}</button>`).join('') : '<span class="hint">Nenhuma caneca marcada.</span>';
     const m = E.mugs[E.mugSel];
     $('mugAlca').disabled = $('mugDel').disabled = !m; $('mugAlca').textContent = m ? `Alça: ${['esquerda', 'atrás', 'direita'][hndOf(m) + 1]} ⇄` : 'Alça';
+    $('mugCurvas').disabled = !m; $('mugCurvas').textContent = m && m.env ? '◯ Voltar ao cilindro' : '✎ Editar com curvas (pontos)';
+    $('mugCurvasDica').hidden = !(m && m.env);
     $('mugCmdBtn').disabled = !n; $('mugReset').disabled = !(E.sc.base && E.sc.base.mugs) || JSON.stringify(E.mugs) === JSON.stringify(E.sc.base.mugs);
   }
   $('mugLista').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; E.mugSel = +b.dataset.i; painelCanecas(); if (tool !== 'zona') setTool('zona'); else render(); };
@@ -665,6 +739,12 @@
     guardaCanecas(); E.mugs.push(arred(m)); E.mugSel = E.mugs.length - 1; E.mugsMudou = true; E.dirty = true; if (tool !== 'zona') setTool('zona'); painel(); render();
   };
   $('mugDel').onclick = () => { if (!E.mugs[E.mugSel]) return; guardaCanecas(); E.mugs.splice(E.mugSel, 1); E.mugSel = Math.max(0, E.mugSel - 1); E.mugsMudou = true; E.dirty = true; painel(); render(); };
+  $('mugCurvas').onclick = () => {
+    const m = E.mugs[E.mugSel]; if (!m) return; guardaCanecas();
+    if (m.env) { delete m.env; E.noSel = null; }
+    else { const [t0, t1] = Envelope.arco(hndOf(m), M_GAP); m.env = Envelope.fromCylinder(m, t0, t1, 7); if (tool !== 'zona') setTool('zona'); }
+    E.mugsMudou = E.dirty = true; painel(); render();
+  };
   $('mugIA').onclick = () => {
     if (!E.alpha.some((v) => v > 127)) { toast('Crie a máscara primeiro (Reconhecer produto): a área da arte é calculada a partir dela.', true); return; }
     const g = MugFit.calcular(E.alpha, E.W, E.H, (E.mugs && E.mugs.length) || E.sc.qtd || 0);
@@ -684,7 +764,7 @@
   $('zIn').onclick = () => zoomEm(1.25); $('zOut').onclick = () => zoomEm(.8); $('zFit').onclick = fit; addEventListener('resize', fit);
   $('stage').addEventListener('wheel', (e) => { if (!E.key) return; e.preventDefault(); const r = $('stage').getBoundingClientRect(); zoomEm(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   const pt = (e) => { const r = $('stage').getBoundingClientRect(); return [(e.clientX - r.left - Z.tx) / Z.z, (e.clientY - r.top - Z.ty) / Z.z]; };
-  function setTool(t) { if (E.camada === 'recorte' && (t === 'zona' || t === 'ajuste')) { toast('Termine o recorte (Aplicar ou Cancelar) antes de usar esta ferramenta.'); return; } if (t === 'ajuste' && !E.recorte) { toast('O ajuste de modelo e fundo é para cenários recortados (imagem sem fundo).', true); return; } tool = t; ov.style.cursor = ''; document.querySelectorAll('.tools button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); $('stage').classList.toggle('pan', t === 'mao'); overlay(); }
+  function setTool(t) { if (E.camada === 'recorte' && (t === 'zona' || t === 'ajuste')) { toast('Termine o recorte (Aplicar ou Cancelar) antes de usar esta ferramenta.'); return; } if (t === 'ajuste' && !E.recorte) { toast('O ajuste de modelo e fundo é para cenários recortados (imagem sem fundo).', true); return; } const antes = tool; tool = t; ov.style.cursor = ''; if (E.key && E.sc && E.sc.kind === 'c' && (t === 'zona' || antes === 'zona')) render(); /* a prévia da arte entra/sai junto com a ferramenta */ document.querySelectorAll('.tools button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); $('stage').classList.toggle('pan', t === 'mao'); overlay(); }
   document.querySelector('.tools').onclick = (e) => { const b = e.target.closest('button'); if (b) setTool(b.dataset.t); };
   $('brush').oninput = (e) => { $('brushV').textContent = e.target.value; overlay(); };
 
@@ -728,6 +808,7 @@
     if (drag.t === 'zona' && zDrag && zDrag[2] > .03 && zDrag[3] > .03) { E.zona = zDrag.map((v) => Math.round(v * 1e4) / 1e4); E.dirty = true; push(); painel(); }
     zDrag = null; drag = null; overlay();
   };
+  ov.addEventListener('dblclick', (e) => { if (tool !== 'zona' || !E.sc || E.sc.kind !== 'c') return; const [x, y] = pt(e); if (mugDuplo(x, y)) e.preventDefault(); });
   ov.addEventListener('pointerup', fim); ov.addEventListener('pointercancel', fim); ov.addEventListener('pointerleave', () => { cursor = null; overlay(); });
 
   /* ponto positivo novo: perto da máscara = reforça a parte mais próxima; longe = parte nova (segmentada à parte) */
@@ -1176,6 +1257,13 @@ for(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES
     if (m && k === 'y') { e.preventDefault(); redo(); return; }
     if (m && k === 's') { e.preventDefault(); if (!$('btnSalvar').disabled) $('btnSalvar').onclick(); return; }
     if (k === ' ') { espaco = true; $('stage').classList.add('pan'); e.preventDefault(); return; }
+    const mc = tool === 'zona' && E.sc && E.sc.kind === 'c' && E.mugs && E.mugs[E.mugSel];
+    if (mc && mc.env && E.noSel && /^[tb]\d/.test(E.noSel)) {
+      const L = mc.env[E.noSel[0] === 't' ? 'top' : 'bot'], i = +E.noSel.slice(1), p = L[i], st = e.shiftKey ? 10 : 1;
+      if (p && (k === 'delete' || k === 'backspace')) { e.preventDefault(); if (L.length > 2) { guardaCanecas(); L.splice(i, 1); E.noSel = null; E.mugsMudou = E.dirty = true; painel(); render(); } return; }
+      const mv = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[k];
+      if (p && mv) { e.preventDefault(); guardaCanecas(); p[0] += mv[0]; p[1] += mv[1]; E.mugsMudou = E.dirty = true; render(); return; }
+    }
     const mapa = { h: 'mao', p: 'pos', n: 'neg', b: 'add', e: 'del', r: 'zona' }; if (mapa[k]) setTool(mapa[k]);
     if (k === '+' || k === '=') zoomEm(1.25); if (k === '-') zoomEm(.8); if (k === '0') fit();
     if (k === '1') setView('over'); if (k === '2') setView('cor'); if (k === '3') setView('duv'); if (k === '4') setView('mask'); if (k === '5') setView('orig');

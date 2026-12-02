@@ -104,6 +104,14 @@ function params(){
   return p;
 }
 
+/* mapa das Curvas por caneca (refeito só quando a geometria, a faixa da alça ou a qualidade mudam) */
+const envCache=new WeakMap();
+function envMap(m,P,f){
+  const hnd=handleOf(m),[th0,th1]=Envelope.arco(hnd,P.gapRad),key=JSON.stringify([m.env,f,P.gapRad,hnd,m.over]);
+  const c=envCache.get(m);if(c&&c.key===key)return c.map;
+  const e=m.over!==undefined?m.over:4,ext={l:hnd>=0?e:0,r:hnd<=0?e:0};       // passa um pouco da lateral sem alça (a máscara recorta)
+  const map=Envelope.map(m.env,th0,th1,f,W,H,ext);envCache.set(m,{key,map});return map;
+}
 function renderMug(m,idx,P,out){
   const SX=P.fast?2:3,SY=P.fast?2:3,inv=1/(SX*SY);
   const f=(m.rot||0)*Math.PI/180,cp=Math.cos(f),sp=Math.sin(f);
@@ -120,9 +128,18 @@ function renderMug(m,idx,P,out){
   const th0=hnd<0?-(Math.PI/2-P.gapRad):-Math.PI/2, th1=hnd>0?Math.PI/2-P.gapRad:Math.PI/2;
   const tk=kAsp*Math.min(1,(fw-1)/(kAsp*(th1-th0))), tc0=Math.min(fw-1-tk*th1,Math.max(-tk*th0,(pt.i+.5)*halfW));
   const OVERPX=m.over!==undefined?m.over:3.5;                                    // sobra no lado oposto à alça: nunca fica margem branca
+  // modo "Curvas" (m.env): a posição de cada amostra na arte vem do mapa do Envelope (ver js/envelope.js)
+  const EM=m.env?envMap(m,P,SX):null;
+  // ângulo θ → coordenada horizontal na arte (mesma regra do cilindro)
+  const uOf=th=>{
+    if(trio){ if(hnd&&th*hnd>Math.PI/2-P.gapRad+1e-6)return -1; const ax=tc0+th*tk; return ax<0||ax>fw-1?-1:(ax-halfOff)/halfW; }
+    if(hnd===0)return (th+Math.PI/2)/Math.PI;
+    const d=outerSign>0?(Math.PI/2-th):(th+Math.PI/2); if(d>span+1e-6||d<-1e-6)return -1; const t=d/span; return hnd<0?1-t:t;
+  };
   // caixa delimitadora (caneca pode estar inclinada)
   let bx0=1e9,bx1=-1e9,by0=1e9,by1=-1e9;
-  for(const [ux,uy] of [[m.cx-m.R-8,m.yTopC-m.ryT-8],[m.cx+m.R+8,m.yTopC-m.ryT-8],[m.cx-m.R-8,m.yBotC+8],[m.cx+m.R+8,m.yBotC+8]]){
+  if(EM){bx0=EM.x0;by0=EM.y0;bx1=EM.x0+EM.w/EM.f;by1=EM.y0+EM.h/EM.f;}
+  else for(const [ux,uy] of [[m.cx-m.R-8,m.yTopC-m.ryT-8],[m.cx+m.R+8,m.yTopC-m.ryT-8],[m.cx-m.R-8,m.yBotC+8],[m.cx+m.R+8,m.yBotC+8]]){
     const [ix,iy]=toImg(m,ux,uy);bx0=Math.min(bx0,ix);bx1=Math.max(bx1,ix);by0=Math.min(by0,iy);by1=Math.max(by1,iy);
   }
   const x0=Math.max(0,Math.floor(bx0)),x1=Math.min(W-1,Math.ceil(bx1)),y0=Math.max(0,Math.floor(by0)),y1=Math.min(H-1,Math.ceil(by1));
@@ -132,13 +149,18 @@ function renderMug(m,idx,P,out){
   const W0m=(W0[0]+W0[1]+W0[2])/3;
   for(let y=y0;y<=y1;y++){
     for(let x=x0;x<=x1;x++){
-      let ar=0,ag=0,ab=0,aa=0,cov=0;
+      let ar=0,ag=0,ab=0,aa=0,cov=0,eTh=0,eV=0;
       for(let sy=0;sy<SY;sy++){
         const ys=y+(sy+.5)/SY;
         for(let sx=0;sx<SX;sx++){
           const xs=x+(sx+.5)/SX,dx=xs-px,dy=ys-py;
+          let uu,v;
+          if(EM){
+            const q=EM.idx(xs,ys); if(q<0)continue; const th=EM.TH[q]; if(th!==th)continue;
+            v=EM.V[q]; uu=uOf(th); if(uu<0)continue; eTh+=th; eV+=v;
+          }else{
           const xu=px+dx*cp+dy*sp, yu=py-dx*sp+dy*cp;
-          let s=(xu-m.cx)/m.R, uu;
+          let s=(xu-m.cx)/m.R;
           if(trio){                                              // 3 canecas: a frente inteira recebe arte, sem esticar
             if(Math.abs(s)>=1){ if((Math.abs(s)-1)*m.R>OVERPX)continue; s=Math.sign(s)*.9995; }
             const th=Math.asin(s);
@@ -160,7 +182,8 @@ function renderMug(m,idx,P,out){
           }
           const k=Math.sqrt(1-s*s);
           const yT=m.yTopC-m.ryT*(1-k), yB=m.yBotC-m.ryB*(1-k);
-          const v=(yu-yT)/(yB-yT);
+          v=(yu-yT)/(yB-yT);
+          }
           if(v<P.m0||v>1-P.m1)continue;
           const fx=Math.min(fw-1.001,Math.max(0,(halfOff+uu*halfW)-.5)), ix=fx|0, tx=fx-ix;
           const fy=Math.min(fh-1.001,Math.max(0,((v-P.m0)/vspan)*fh-.5)), iy=fy|0, ty=fy-iy;
@@ -180,12 +203,12 @@ function renderMug(m,idx,P,out){
       // posição do centro do pixel no espaço reto da caneca
       const dxc=x+.5-px,dyc=y+.5-py;
       const xuc=px+dxc*cp+dyc*sp, yuc=py-dxc*sp+dyc*cp;
-      const sRaw=(xuc-m.cx)/m.R, s=clamp(sRaw,-.9995,.9995);
+      const sRaw=EM?Math.sin(eTh/cov):(xuc-m.cx)/m.R, s=clamp(sRaw,-.9995,.9995);
       // proteção: perto da silhueta, não pinta sobre fundo colorido (pele, folhas, parede)
       let C=C0;
       if(m.mask){C*=m.mask[y*W+x]/255;if(C<=0)continue;}
       if(prodMask){C*=prodMask[y*W+x]/255;if(C<=0)continue;}
-      else if(m.fullGuard||Math.abs(sRaw)>1-7/m.R){
+      else if(m.fullGuard||(!EM&&Math.abs(sRaw)>1-7/m.R)){
         // a proteção olha a foto SEM a cor da caneca: a cerâmica pintada não pode ser confundida com o fundo
         const PB=PO||basePix,WB=PO&&WO?(WO[0]+WO[1]+WO[2])/3:W0m;
         const r_=PB[i],g_=PB[i+1],b_=PB[i+2],mx=Math.max(r_,g_,b_),mn=Math.min(r_,g_,b_);
@@ -198,7 +221,7 @@ function renderMug(m,idx,P,out){
       const dens=opq?Math.min(1,Aa*1.2):Math.min(1,(inkL[0]+inkL[1]+inkL[2])/3*1.6);  // densidade real da tinta (branco = 0)
       const kc=Math.sqrt(1-s*s);
       const yT=m.yTopC-m.ryT*(1-kc), yB=m.yBotC-m.ryB*(1-kc);
-      const vv=clamp((yuc-yT)/(yB-yT),0,1);
+      const vv=EM?clamp(eV/cov,0,1):clamp((yuc-yT)/(yB-yT),0,1);
       // brilho do esmalte seguindo as faixas de luz da foto
       const vf=smooth(0,.08,vv)*smooth(0,.10,1-vv);
       const G=gloss*.62*specAt(m,s)*vf;
@@ -283,13 +306,15 @@ const maskFor=e=>{
   if(!e.alphaM){const T=OUT_SIZE,a=e.alpha,b=new Uint8Array(a.length);for(let y=0;y<T;y++){const r=y*T;for(let x=0;x<T;x++)b[r+x]=a[r+T-1-x];}e.alphaM=b;}
   return e.alphaM;
 };
-const mirrorMug=(m,mask)=>bg.mirror?{...m,cx:OUT_SIZE-m.cx,rot:-m.rot,handle:-handleOf(m),half:1-(m.half||0),...(m.part!=null?{part:(m.parts||2)-1-m.part}:{}),mask}:{...m,mask};
+const mirEnv=e=>e?{...e,top:e.top.map(p=>[OUT_SIZE-p[0],p[1]]).reverse(),bot:e.bot.map(p=>[OUT_SIZE-p[0],p[1]]).reverse()}:undefined;
+const mirrorMug=(m,mask)=>bg.mirror?{...m,cx:OUT_SIZE-m.cx,rot:-m.rot,handle:-handleOf(m),half:1-(m.half||0),...(m.part!=null?{part:(m.parts||2)-1-m.part}:{}),...(m.env?{env:mirEnv(m.env)}:{}),mask}:{...m,mask};
 async function prepareScene(key){
   const ck=key+'|'+(tint||'-')+'|'+tintPart;
   if(cache.has(ck)){const e=cache.get(ck);cache.delete(ck);cache.set(ck,e);return e;}
   const scene=SCENES[key],baseImg=await loadImage(scene.src+(scene.v?'?v='+scene.v:''));
   const T=OUT_SIZE,sc=T/Math.max(scene.width,scene.height),ox=(scene.width*sc-T)/2,oy=(scene.height*sc-T)/2;
-  const m=scene.mugs.map(m=>({...m,cx:m.cx*sc-ox,R:m.R*sc,yTopC:m.yTopC*sc-oy,ryT:m.ryT*sc,yBotC:m.yBotC*sc-oy,ryB:m.ryB*sc}));
+  const sp=p=>[p[0]*sc-ox,p[1]*sc-oy];
+  const m=scene.mugs.map(m=>({...m,cx:m.cx*sc-ox,R:m.R*sc,yTopC:m.yTopC*sc-oy,ryT:m.ryT*sc,yBotC:m.yBotC*sc-oy,ryB:m.ryB*sc,...(m.env?{env:{...m.env,top:m.env.top.map(sp),bot:m.env.bot.map(sp)}}:{})}));
   const c=document.createElement('canvas');c.width=T;c.height=T;
   const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   const dw=scene.width*sc,dh=scene.height*sc;

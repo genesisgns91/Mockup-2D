@@ -136,6 +136,8 @@
         <p class="hint">Com a ferramenta <b>▭ Área da arte</b>, a arte de exemplo aparece enrolada na caneca. Arraste a caneca (ou ✥) para mover, as alças dos lados para a largura, as de cima e de baixo para a altura e a curva, e <b>↻</b> para girar.</p>
         <div class="chips" id="mugLista"></div>
         <div class="btns"><button class="btn ghost" id="mugAlca" type="button">Alça</button><button class="btn ghost" id="mugAdd" type="button">+ Caneca</button><button class="btn ghost" id="mugDel" type="button">Remover</button></div>
+        <button class="btn ghost wide" id="mugCurvas" type="button" style="margin-top:8px">✎ Editar com curvas (pontos)</button>
+        <p class="hint" id="mugCurvasDica" hidden>Curvas: arraste os pontos ▫ da borda de cima e de baixo (Shift = só na vertical, setas = 1 px). <b>Duplo clique na curva</b> cria um ponto; duplo clique num ponto (ou Delete) remove. As laterais ligam as pontas das curvas. A arte se enrola como numa caneca real, comprimindo perto das bordas.</p>
         <button class="btn ghost wide" id="mugIA" type="button" style="margin-top:8px">✨ Recalcular com IA (pela máscara)</button>
         <label class="field" style="margin-top:10px">Comando para a IA <input id="mugCmd" type="text" placeholder="Ex.: suba 10 px · mais larga 4% · desça 2 mm · gire 2 graus"></label>
         <div class="btns"><button class="btn primary" id="mugCmdBtn" type="button">Aplicar comando</button><button class="btn ghost" id="mugUndo" type="button" disabled>↶ Desfazer</button><button class="btn ghost" id="mugReset" type="button">Voltar à do site</button></div>
@@ -236,6 +238,7 @@
 <script src="js/sam.js"></script>
 <script src="js/maskops.js"></script>
 <script src="js/automask.js"></script>
+<script src="../js/envelope.js"></script>
 <script src="js/mugfit.js"></script>
 <script src="js/ia.js"></script>
 <script src="js/store.js"></script>
