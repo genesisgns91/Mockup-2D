@@ -484,6 +484,7 @@
     partes();
     for (const m of E.mugs) {
       const hnd = hndOf(m), os = -hnd, np = m.parts || 2, hw = MFW / np, off = (m.part != null ? m.part : m.half != null ? m.half : hnd > 0 ? 1 : 0) * hw;
+      const kAsp = MFH / ((1 - M_M0 - M_M1) * Math.max(1, m.yBotC - m.yTopC)) * m.R;
       let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
       for (const [ux, uy] of [[m.cx - m.R - 8, m.yTopC - m.ryT - 8], [m.cx + m.R + 8, m.yTopC - m.ryT - 8], [m.cx - m.R - 8, m.yBotC + 8], [m.cx + m.R + 8, m.yBotC + 8]]) { const [ix, iy] = mugImg(m, ux, uy); bx0 = Math.min(bx0, ix); bx1 = Math.max(bx1, ix); by0 = Math.min(by0, iy); by1 = Math.max(by1, iy); }
       const x0 = Math.max(0, Math.floor(bx0)), x1 = Math.min(W - 1, Math.ceil(bx1)), y0 = Math.max(0, Math.floor(by0)), y1 = Math.min(H - 1, Math.ceil(by1)), w = x1 - x0 + 1, h = y1 - y0 + 1;
@@ -491,7 +492,12 @@
       const id = new ImageData(w, h), o = id.data;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const [xu, yu] = mugUp(m, x + .5, y + .5); let s = (xu - m.cx) / m.R, uu;
-        if (hnd === 0) { if (Math.abs(s) >= 1) { if ((Math.abs(s) - 1) * m.R > 3.5) continue; s = Math.sign(s) * .9995; } uu = (Math.asin(s) + Math.PI / 2) / Math.PI; }
+        if (np >= 3) {                                         // 3 canecas: frente inteira com arte, na proporção certa (igual ao site)
+          if (Math.abs(s) >= 1) { if ((Math.abs(s) - 1) * m.R > 3.5) continue; s = Math.sign(s) * .9995; }
+          const th = Math.asin(s); if (hnd && th * hnd > Math.PI / 2 - M_GAP) continue;
+          const ax = (m.part + .5) * hw + th * kAsp; if (ax < 0 || ax > MFW - 1) continue;
+          uu = (ax - off) / hw;
+        } else if (hnd === 0) { if (Math.abs(s) >= 1) { if ((Math.abs(s) - 1) * m.R > 3.5) continue; s = Math.sign(s) * .9995; } uu = (Math.asin(s) + Math.PI / 2) / Math.PI; }
         else {
           const so = s * os; if (so >= 1) { if ((so - 1) * m.R > 3.5) continue; s = os * .9995; } else if (so <= -1) continue;
           const th = Math.asin(s), d = os > 0 ? Math.PI / 2 - th : th + Math.PI / 2; if (d > span) continue;

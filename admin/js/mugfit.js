@@ -8,7 +8,7 @@
      handle           lado da alça (-1 esquerda, 1 direita); half: metade da arte que fica de frente
    A faixa da arte fica um pouco abaixo da borda e acima do fundo, como nas cenas feitas à mão. */
 const MugFit = (() => {
-  const MARGEM_TOPO = -.03, MARGEM_BASE = -.01;              // fração da altura do corpo
+  const MARGEM_TOPO = -.014, MARGEM_BASE = 0;              // fração da altura do corpo
 
   function comps(bin, W, H) {                                 // componentes 4-conectados (área e caixa)
     const L = new Int32Array(W * H), q = new Int32Array(W * H), st = []; let n = 0;
@@ -43,18 +43,25 @@ const MugFit = (() => {
     let corpo = 0; for (let x = bx0; x <= bx1; x++) corpo += cnt[x];
     // quase nada de máscara fora do corpo: caneca de frente, com a alça escondida atrás (handle 0)
     const handle = Math.max(esq, dir) < corpo * .035 ? 0 : dir >= esq ? 1 : -1;
-    const at = (arr, fr) => mediana([-.03, 0, .03].map((o) => arr[Math.round(cx + (fr + o) * R)]).filter((v) => v >= 0));
-    // silhueta: topo no centro = borda de trás; topo nas laterais = altura da borda. Base: centro = fundo da frente.
-    const topoLado = mediana([at(top, -.9), at(top, .9)]), topoCentro = at(top, 0);
-    const baseLado = mediana([at(bot, -.9), at(bot, .9)]), baseCentro = at(bot, 0);
-    // em x = ±0,9R a elipse está a 0,436 do raio vertical do ponto mais alto/baixo
-    const s9 = Math.sqrt(1 - .81);
-    const ryBorda = Math.max(0, (topoLado - topoCentro) / (1 - s9)), yBorda = topoLado + ryBorda * s9;   // centro da elipse da borda
-    const ryFundo = Math.max(0, (baseCentro - baseLado) / (1 - s9));
-    const alt = Math.max(20, baseCentro - topoCentro);
-    // curva de cima da arte: borda da FRENTE (yBorda + ry no centro) + margem; mesma curvatura da borda
-    const ryT = ryBorda, yTopC = yBorda + ryBorda + alt * MARGEM_TOPO;
-    const ryB = ryFundo, yBotC = baseCentro - alt * MARGEM_BASE;
+    /* borda e base: elipses ajustadas por mínimos quadrados em todas as colunas do corpo (|s| ≤ 0,85).
+       Topo da máscara = metade de TRÁS da borda: y = yc − ry·√(1−s²) → a frente da borda fica em yc + ry.
+       Base da máscara = frente do fundo:          y = yb + ryB·√(1−s²).  (calibrado nas cenas ajustadas à mão) */
+    const ajusta = (arr, sinal) => {
+      let n = 0, sq = 0, sy = 0, sqq = 0, sqy = 0;
+      for (let x = Math.ceil(cx - .85 * R); x <= Math.floor(cx + .85 * R); x++) {
+        if (x < 0 || x >= w || arr[x] < 0) continue;
+        const s = (x - cx) / R, q = sinal * Math.sqrt(1 - s * s), y = arr[x];
+        n++; sq += q; sy += y; sqq += q * q; sqy += q * y;
+      }
+      const d = n * sqq - sq * sq; if (n < 6 || Math.abs(d) < 1e-9) return null;
+      const b = (n * sqy - sq * sy) / d; return { a: (sy - b * sq) / n, b: Math.max(0, sinal * b * sinal) };
+    };
+    const tp = ajusta(top, -1), bt = ajusta(bot, 1); if (!tp || !bt) return null;
+    const ryBorda = Math.max(0, -tp.b === 0 ? 0 : tp.b), frenteBorda = tp.a + ryBorda;   // tp: y = a − b·q
+    const ryFundo = Math.max(0, bt.b), frenteBase = bt.a + ryFundo;
+    const alt = Math.max(20, frenteBase - (tp.a - ryBorda));
+    const ryT = ryBorda * .95, yTopC = frenteBorda + alt * MARGEM_TOPO;
+    const ryB = ryFundo * .95, yBotC = frenteBase - alt * MARGEM_BASE;
     return { cx, R: R * .99, yTopC, ryT, yBotC, ryB, handle, half: handle > 0 ? 1 : 0 };   // (3 canecas: part/parts são definidos no editor)
   }
 
