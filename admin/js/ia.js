@@ -16,7 +16,18 @@ const IA = (() => {
   const ehCaneca = (tipo) => !!(PRODUTOS[tipo] && PRODUTOS[tipo].caneca);
   /* regras fixas que tornam a máscara fácil e o resultado realista (vão sempre no final do prompt) */
   const REGRAS = 'The white product has NO print, NO logo, NO text, NO pattern. Nothing covers or overlaps the product: no hands, arms, hair, straps, bags, jewelry or objects in front of it. The whole product is inside the frame with a small margin. Background and clothing around the product are clearly NOT white (use colors with good contrast). Soft diffuse natural light, gentle realistic fabric folds, sharp focus on the product, photorealistic professional product mockup photography, 85mm lens, square 1:1 composition.';
-  const REGRAS_C = 'The white mug has NO print, NO logo, NO text, NO pattern. Nothing covers or overlaps the mug body: no hands, steam, spoons or objects in front of it. The whole mug is inside the frame with a margin, not cropped. The surface and background around the mug are clearly NOT white (use colors with good contrast). Soft natural light, realistic ceramic reflections, sharp focus on the mug, photorealistic product photography.';
+  const REGRAS_C = 'The white mug has NO print, NO logo, NO text, NO pattern. Nothing covers or overlaps the mug body: no hands, steam, spoons or objects in front of it. The whole mug is inside the frame with a margin, not cropped. The surface and background around the mug are clearly NOT white (use colors with good contrast). Soft natural light, realistic ceramic reflections, sharp focus on the mug, photorealistic product photography, square 1:1 composition.';
+  /* a Cloudflare aceita até 2048 caracteres no prompt do FLUX: corta antes, sem quebrar palavra */
+  const LIMITE = 1900, cabe = (t) => (t.length <= LIMITE ? t : t.slice(0, t.lastIndexOf(' ', LIMITE)));
+  /* espera no máximo "ms"; se o Worker travar, passa para o próximo da lista */
+  async function buscar(url, corpo, ms) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+    try { return await fetch(url, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ac.signal }); }
+    catch (e) { throw new Error(e.name === 'AbortError' ? `sem resposta em ${Math.round(ms / 1000)} s` : e.message); }
+    finally { clearTimeout(t); }
+  }
+  /* limpa respostas do tipo: Here is the prompt: "..." */
+  const limpa = (t) => t.replace(/^```\w*\s*|```\s*$/g, '').replace(/^(here('| i)s|sure|aqui est[áa])[^:\n]*:\s*/i, '').replace(/^prompt\s*:\s*/i, '').replace(/^["'“”\s]+|["'“”\s]+$/g, '').trim();
   const regras = (tipo) => (ehCaneca(tipo) ? REGRAS_C : REGRAS);
 
   async function groq(texto) {
@@ -24,7 +35,7 @@ const IA = (() => {
     for (let k = 0; k < urls.length; k++) {
       const url = urls[(gi + k) % urls.length];
       try {
-        const r = await fetch(url, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: texto }) });
+        const r = await buscar(url, { prompt: texto }, 25000);
         const raw = await r.text(); let d = null; try { d = JSON.parse(raw); } catch (e) { /* texto puro */ }
         if (!r.ok) throw new Error((d && (d.error || d.message)) || raw.slice(0, 120) || ('HTTP ' + r.status));
         const resp = (d && (d.resposta || d.response || (d.result && d.result.response) || d.content || (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content))) || raw;
@@ -41,21 +52,23 @@ const IA = (() => {
     const pedido = `You write prompts for the FLUX image model to create PRODUCT MOCKUP photos.
 Product (mandatory, keep it exactly): ${p.en}.
 Scene idea from the client (Portuguese): "${ideia || 'ambiente moderno e elegante'}".
-Write ONE prompt in English, max 90 words, describing: the setting/background, ${ehCaneca(tipo) ? 'the surface the mug stands on and decorative objects AROUND (never in front of) the mug' : "the person's style (if there is a person) with NON-white clothing on the rest of the body"}, lighting and mood that match the idea.
+Write ONE prompt in English, max 70 words, describing: the setting/background, ${ehCaneca(tipo) ? 'the surface the mug stands on and decorative objects AROUND (never in front of) the mug' : "the person's style (if there is a person) with NON-white clothing on the rest of the body"}, lighting and mood that match the idea.
 Rules: the product must stay plain pure white, fully visible and unobstructed; never mention prints, logos or text on it; no hands or objects in front of it.
 Answer with the prompt only, no quotes, no explanations.`;
-    let t = await groq(pedido);
-    t = t.replace(/^["'“”\s]+|["'“”\s]+$/g, '').replace(/^prompt\s*:\s*/i, '');
-    return `${t} ${regras(tipo)}`;
+    const t = limpa(await groq(pedido));
+    if (t.length < 20) throw new Error('resposta curta demais');
+    // o produto vai sempre no começo: se a IA reescrever ou esquecer, a foto continua certa
+    const sobra = LIMITE - p.en.length - regras(tipo).length - 4;  // corta a cena, nunca o produto nem as regras
+    return `${p.en}. ${cabe(t.length > sobra ? t.slice(0, t.lastIndexOf(' ', sobra)) : t)} ${regras(tipo)}`;
   }
-  const promptPadrao = (tipo, ideia) => `${(PRODUTOS[tipo] || PRODUTOS.masculina).en}, ${ideia ? 'scene: ' + ideia + ', ' : ''}${regras(tipo)}`;
+  const promptPadrao = (tipo, ideia) => `${(PRODUTOS[tipo] || PRODUTOS.masculina).en}, ${ideia ? 'scene: ' + ideia.slice(0, 500) + ', ' : ''}${regras(tipo)}`;
 
   async function flux(prompt) {
     const urls = C.flux; let erro = null;
     for (let k = 0; k < urls.length; k++) {
       const url = urls[(fi + k) % urls.length];
       try {
-        const r = await fetch(url, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
+        const r = await buscar(url, { prompt: cabe(prompt) }, 90000);
         if (!r.ok) throw new Error((await r.text()).slice(0, 140) || ('HTTP ' + r.status));
         const b = await r.blob(); if (!b.type.startsWith('image/') || b.size < 2000) throw new Error('resposta sem imagem');
         fi = (fi + k + 1) % urls.length;
@@ -77,14 +90,22 @@ Answer with the prompt only, no quotes, no explanations.`;
 Current mugs:
 ${geo}
 Instruction: "${texto}"
-Answer ONLY with JSON like {"caneca":"sel","ops":[{"campo":"y","delta":-12}],"alca":null}
-- "caneca": "sel" (selected mug), "todas", or the mug number (1-based) when the instruction names one ("da esquerda" = 1, "da direita" = the last).
-- campos: "x" (move right +, left -), "y" (move down +, up -), "largura" (total width change), "altura" (total height change, grows both ways), "topo" (top edge: + down, - up), "base" (bottom edge: + down, - up), "curvaTopo", "curvaBase" (depth of the top/bottom curve), "giro" (degrees, + clockwise).
-- delta in pixels (degrees for giro). Percentages refer to the mug width (x, largura) or height (y, altura, topo, base). If no amount is given, use about 2%.
-- "alca": "esquerda" or "direita" only if the instruction changes the handle side, else null.`;
-    const t = await groq(pedido), m = t.match(/\{[\s\S]*\}/);
-    if (!m) throw new Error('a IA não devolveu ajustes');
-    const j = JSON.parse(m[0]); if (!Array.isArray(j.ops)) j.ops = []; return j;
+Answer ONLY with one JSON object, no explanations: {"caneca":"sel","ops":[{"campo":"y","valor":-10,"unidade":"px"}],"alca":null}
+- "caneca": "sel" (selected mug), "todas" (both/all mugs), or the mug number (1-based) when the instruction names one ("da esquerda" = 1, "da direita" = ${mugs.length}).
+- "campo": "x" (move right +, left -), "y" (move down +, up -), "largura" (width: + wider, - narrower), "altura" (height, grows both ways: + taller), "topo" (top edge: + down, - up), "base" (bottom edge: + down, - up), "curvaTopo", "curvaBase" (deeper curve +, flatter -), "giro" (rotation, + clockwise).
+- "valor": the number exactly as said by the user, with its sign; "unidade": "px", "%", "mm", "cm" or "graus" exactly as said. Do NOT convert units. If no amount is given use valor 2 and unidade "%" (giro: 1 "graus"); "um pouco" = 1 "%", "bastante" = 5 "%".
+- "alca": "esquerda" or "direita" only if the instruction changes the handle side, else null.
+- Several requests in one sentence = several items in "ops".
+Examples:
+"suba a arte 10px" -> {"caneca":"sel","ops":[{"campo":"y","valor":-10,"unidade":"px"}],"alca":null}
+"as duas um pouco mais largas e 3% mais baixas" -> {"caneca":"todas","ops":[{"campo":"largura","valor":1,"unidade":"%"},{"campo":"y","valor":3,"unidade":"%"}],"alca":null}
+"a da direita está torta, gire 2 graus para a esquerda" -> {"caneca":${mugs.length},"ops":[{"campo":"giro","valor":-2,"unidade":"graus"}],"alca":null}`;
+    const t = (await groq(pedido)).replace(/```\w*/g, ''), ini = t.indexOf('{');
+    if (ini < 0) throw new Error('a IA não devolveu ajustes');
+    let nivel = 0, fimJ = -1;                                    // primeiro objeto JSON completo (ignora texto depois)
+    for (let i = ini; i < t.length; i++) { if (t[i] === '{') nivel++; else if (t[i] === '}' && --nivel === 0) { fimJ = i; break; } }
+    let j; try { j = JSON.parse(t.slice(ini, fimJ + 1)); } catch (e) { throw new Error('a IA respondeu num formato inválido'); }
+    if (!Array.isArray(j.ops)) j.ops = []; return j;
   }
   return { PRODUTOS, ehCaneca, criarPrompt, promptPadrao, gerar, groq, comandoCaneca };
 })();

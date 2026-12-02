@@ -76,7 +76,7 @@
         addL: new Uint8Array(W * H), delL: new Uint8Array(W * H), alpha: new Uint8Array(W * H), sugs: [], zona: s.zona ? s.zona.slice() : null, dirty: false, origem: 'nenhuma',
         imageBlob: (s.draft && s.draft.imageBlob) || null, thumbBlob: (s.draft && s.draft.thumbBlob) || null, ver: (s.draft && s.draft.imgVer) || 'orig', samPronto: false, review: null });
       E.camada = 'mascara'; E.rc = null; E.mugRecorte = null; E.mugRecMudou = false; $('panel').classList.remove('rc');
-      E.mugs = s.kind === 'c' ? JSON.parse(JSON.stringify(s.mugs || [])) : null; E.mugSel = 0; E.mugsMudou = false;
+      E.mugs = s.kind === 'c' ? JSON.parse(JSON.stringify(s.mugs || [])) : null; E.mugSel = 0; E.mugsMudou = false; mugHist = []; $('mugUndo').disabled = true;
       E.alphaNova = null;                                       // caneca nova enviada sem fundo: a máscara fica presa ao recorte
       if (s.kind === 'c' && s.cutoutNova) { E.alphaNova = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) E.alphaNova[i] = E.D[i * 4 + 3] > 127 ? 1 : 0; }
       if (s.kind === 'c' && (s.draft && s.draft.mugCutBlob || s.recorteSrc)) {      // caneca já separada do fundo: carrega o recorte
@@ -179,9 +179,10 @@
     const ideia = $('bgIdeia').value.trim(); if (!ideia) { toast('Descreva o fundo (ex.: parede de tijolos com plantas).', true); return; }
     $('bgGerar').disabled = true; $('bgStatus').textContent = 'Gerando o fundo… (10 a 40 s)';
     try {
-      let desc = ideia; try { desc = await IA.groq(`Translate to English and expand into a short photographic description (max 45 words) of an EMPTY background/setting for a product photo: "${ideia}". No people, no products, no text. Answer with the description only.`); } catch (e) { /* segue com o texto original */ }
-      const [b] = await IA.gerar(`${desc.replace(/^["']|["']$/g, '')}. Empty scene, no people, no products, no text, eye-level camera, soft natural light, realistic depth of field, photorealistic background plate for product photography, square 1:1.`, 1);
-      if (!b) throw new Error('A IA de imagem não respondeu.');
+      let desc = ideia; try { desc = (await IA.groq(`Translate to English and expand into a short photographic description (max 45 words) of an EMPTY background/setting for a product photo: "${ideia}". No people, no products, no text. Answer with the description only.`)).replace(/^(here('| i)s|sure)[^:\n]*:\s*/i, '').replace(/^["'“”\s]+|["'“”\s]+$/g, ''); } catch (e) { /* segue com o texto original */ }
+      let erroImg = null;
+      const [b] = await IA.gerar(`${desc}. Empty scene, no people, no products, no text, eye-level camera, soft natural light, realistic depth of field, photorealistic background plate for product photography, square 1:1.`, 1, (i, bb, e) => { erroImg = e; });
+      if (!b) throw new Error('A IA de imagem não respondeu' + (erroImg ? ` (${erroImg.message})` : '') + '. Tente de novo em instantes.');
       if (!fa().nome || /^Fundo \d+$/.test(fa().nome)) fa().nome = ideia.slice(0, 40);
       await usarFundo(b); $('bgStatus').textContent = '';
     } catch (e) { $('bgStatus').textContent = '❌ ' + e.message; }
@@ -531,7 +532,7 @@
     if (!E.mugs || !E.mugs.length) { toast('Nenhuma caneca marcada ainda: use “Recalcular com IA” ou “+ Caneca”.'); return; }
     let id = alcaSob(x, y);
     if (!id) { const i = canecaSob(x, y); if (i < 0) return; E.mugSel = i; id = 'mover'; painelCanecas(); }
-    drag = { t: 'mug', id, m0: { ...E.mugs[E.mugSel] }, p0: [x, y] }; overlay();
+    guardaCanecas(); drag = { t: 'mug', id, m0: { ...E.mugs[E.mugSel] }, p0: [x, y] }; overlay();
   }
   function mugMove(x, y, fino) {
     const d = drag, m0 = d.m0, m = E.mugs[E.mugSel], [u, v] = mugUp(m0, x, y), [, v0] = mugUp(m0, d.p0[0], d.p0[1]), lim = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
@@ -558,14 +559,16 @@
     else { const c = t.match(/caneca\s*(\d)/); if (c) caneca = +c[1]; else if (/caneca da esquerda/.test(t)) caneca = 1; else if (/caneca da direita/.test(t)) caneca = E.mugs.length; }
     const t2 = t.replace(/caneca\s*(da|\d)\s*(esquerda|direita)?/g, ' ');
     if (/\b(e|depois|tambem|mas)\b|,|;/.test(t2)) return null;            // frase composta: a IA entende melhor
-    const num = t2.match(/(-?\d+(?:[.,]\d+)?)\s*(px|%|graus?|°)?/), val = num ? Math.abs(parseFloat(num[1].replace(',', '.'))) : null;
-    const qt = (base, pad) => (val == null ? base * pad : num[2] === '%' ? base * val / 100 : val);
+    const num = t2.match(/(-?\d+(?:[.,]\d+)?)\s*(px|%|graus?|°|mm|cm|[a-z]+)?/), val = num ? Math.abs(parseFloat(num[1].replace(',', '.'))) : null;
+    if (num && num[2] && !/^(px|%|graus?|°|mm|cm)$/.test(num[2]) && !/^(para|pra|a|e)$/.test(num[2])) return null;  // unidade desconhecida: a IA decide
+    const pxMM = Hm * (1 - M_M0 - M_M1) / 95;                // a área de impressão tem 95 mm de altura
+    const qt = (base, pad) => (val == null ? base * pad : num[2] === '%' ? base * val / 100 : num[2] === 'mm' ? val * pxMM : num[2] === 'cm' ? val * 10 * pxMM : val);
     const ops = []; let alca = null;
-    const mais = /(aument|maior|amplia|cresc|alarg|estic|mais (larg|alt|comprid))/.test(t2), menos = /(diminu|menor|reduz|estreit|encolh|menos (larg|alt|comprid))/.test(t2);
+    const mais = /(aument|maior|amplia|cresc|alarg|estic|mais (larg|alt|comprid))/.test(t2) && !/(curva|borda|topo|base)/.test(t2), menos = /(diminu|menor|reduz|estreit|encolh|menos (larg|alt|comprid))/.test(t2) && !/(curva|borda|topo|base)/.test(t2);
     if (/alca/.test(t2) && /(esquerda|direita)/.test(t2) && !/(mov|desloc|empurr|lev|pass|arrast)/.test(t2)) alca = /esquerda/.test(t2) ? 'esquerda' : 'direita';
     else if (/(gir|rotac|inclin|tort)/.test(t2)) { const g = val == null ? 1 : val; ops.push({ campo: 'giro', delta: /(esquerda|anti)/.test(t2) ? -g : g }); }
     else if (mais || menos) {
-      const sg = mais ? 1 : -1, larg = /larg/.test(t2), alt = /(altura|alta|comprid)/.test(t2);
+      const sg = mais ? 1 : -1, larg = /(larg|estreit)/.test(t2), alt = /(altura|alta|comprid)/.test(t2);
       if (larg || !alt) ops.push({ campo: 'largura', delta: sg * qt(Wm, .04) });
       if (alt || !larg) ops.push({ campo: 'altura', delta: sg * qt(Hm, .04) });
     } else {
@@ -577,14 +580,25 @@
     }
     return ops.length || alca ? { caneca, ops, alca } : null;
   }
+  /* converte o valor dito pelo usuário (px, %, mm, cm, graus) em pixels da foto — a conta é feita aqui, não pela IA */
+  function pxDe(m, op) {
+    const v = +op.valor; if (!isFinite(v)) return NaN; const u = String(op.unidade || 'px').toLowerCase(), Hm = m.yBotC - m.yTopC, Wm = 2 * m.R;
+    if (op.campo === 'giro') return v;
+    const base = /^(x|largura)$/.test(op.campo) ? Wm : /^curva/.test(op.campo) ? m.R : Hm, pxMM = Hm * (1 - M_M0 - M_M1) / 95;
+    return u === '%' ? base * v / 100 : u === 'mm' ? v * pxMM : u === 'cm' ? v * 10 * pxMM : v;
+  }
+  /* desfazer os ajustes da área da arte (comandos, alças, recalcular, + e −) */
+  let mugHist = [];
+  function guardaCanecas() { mugHist.push(JSON.stringify(E.mugs)); if (mugHist.length > 20) mugHist.shift(); $('mugUndo').disabled = false; }
+  $('mugUndo').onclick = () => { if (!mugHist.length) return; E.mugs = JSON.parse(mugHist.pop()); E.mugSel = Math.min(E.mugSel, Math.max(0, E.mugs.length - 1)); E.mugsMudou = true; E.dirty = true; $('mugUndo').disabled = !mugHist.length; $('mugStatus').textContent = 'Último ajuste desfeito.'; painel(); render(); };
   function aplicarOps(j) {
     const n = E.mugs.length, c = j.caneca;
     const alvo = c === 'todas' ? E.mugs.map((_, i) => i) : (typeof c === 'number' || /^\d+$/.test(String(c))) ? [Math.min(n, Math.max(1, +c)) - 1] : [E.mugSel];
     const feito = [];
     for (const i of alvo) {
-      const m = E.mugs[i];
+      const m = E.mugs[i], antes = feito.length;
       for (const op of j.ops || []) {
-        let d = +op.delta; if (!isFinite(d) || !d) continue;
+        let d = op.delta != null ? +op.delta : pxDe(m, op); if (!isFinite(d) || !d) continue;
         d = op.campo === 'giro' ? Math.max(-45, Math.min(45, d)) : Math.max(-600, Math.min(600, d));
         switch (op.campo) {
           case 'x': m.cx += d; break; case 'y': m.yTopC += d; m.yBotC += d; break;
@@ -597,8 +611,9 @@
       }
       if (j.alca === 'esquerda' || j.alca === 'direita') { m.handle = j.alca === 'esquerda' ? -1 : 1; m.half = m.handle > 0 ? 1 : 0; feito.push('alça à ' + j.alca); }
       arred(m);
+      if (alvo.length > 1 && feito.length > antes) feito.splice(antes, feito.length - antes, `caneca ${i + 1}: ${feito.slice(antes).join(', ')}`);
     }
-    return { feito: [...new Set(feito)], alvo };
+    return { feito, alvo };
   }
   async function comandoCaneca() {
     const txt = $('mugCmd').value.trim(); if (!txt || !E.mugs || !E.mugs.length) return;
@@ -609,10 +624,10 @@
     }
     $('mugCmdBtn').disabled = false;
     if (!j) { if (quem === 'local' && !$('mugStatus').textContent.startsWith('IA')) $('mugStatus').textContent = ''; toast('Não entendi o comando. Ex.: “suba 10 px”, “mais larga 5%”, “gire 2 graus para a direita”, “alça à esquerda”.', true); return; }
-    const r = aplicarOps(j);
-    if (!r.feito.length) { $('mugStatus').textContent = 'Nada para mudar nesse comando.'; return; }
+    guardaCanecas(); const r = aplicarOps(j);
+    if (!r.feito.length) { mugHist.pop(); $('mugUndo').disabled = !mugHist.length; $('mugStatus').textContent = 'Nada para mudar nesse comando.'; return; }
     E.mugsMudou = true; E.dirty = true; if (tool !== 'zona') setTool('zona');
-    $('mugStatus').textContent = `${quem === 'ia' ? 'IA' : 'Entendi'}: ${r.alvo.map((i) => 'caneca ' + (i + 1)).join(', ')} → ${r.feito.join(' · ')}. Desfaça com o comando oposto ou arraste as alças.`;
+    $('mugStatus').textContent = `${quem === 'ia' ? 'IA' : 'Entendi'}: ${r.alvo.length > 1 ? '' : 'caneca ' + (r.alvo[0] + 1) + ' → '}${r.feito.join(' · ')}. Não era isso? Clique em ↶ Desfazer.`;
     $('mugCmd').value = ''; painel(); render();
   }
   function painelCanecas() {
@@ -624,21 +639,21 @@
     $('mugCmdBtn').disabled = !n; $('mugReset').disabled = !(E.sc.base && E.sc.base.mugs) || JSON.stringify(E.mugs) === JSON.stringify(E.sc.base.mugs);
   }
   $('mugLista').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; E.mugSel = +b.dataset.i; painelCanecas(); if (tool !== 'zona') setTool('zona'); else render(); };
-  $('mugAlca').onclick = () => { const m = E.mugs[E.mugSel]; if (!m) return; m.handle = -hndOf(m); m.half = m.handle > 0 ? 1 : 0; E.mugsMudou = true; E.dirty = true; painel(); render(); };
+  $('mugAlca').onclick = () => { const m = E.mugs[E.mugSel]; if (!m) return; guardaCanecas(); m.handle = -hndOf(m); m.half = m.handle > 0 ? 1 : 0; E.mugsMudou = true; E.dirty = true; painel(); render(); };
   $('mugAdd').onclick = () => {
     const b = E.mugs[E.mugSel], W = E.W, H = E.H;
     const m = b ? { ...b, cx: Math.min(W - b.R, b.cx + b.R * 2.3), handle: 1, half: 1 } : { cx: W / 2, R: Math.round(W * .15), yTopC: Math.round(H * .36), ryT: Math.round(W * .015), yBotC: Math.round(H * .74), ryB: Math.round(W * .03), rot: 0, handle: 1, half: 1 };
-    E.mugs.push(arred(m)); E.mugSel = E.mugs.length - 1; E.mugsMudou = true; E.dirty = true; if (tool !== 'zona') setTool('zona'); painel(); render();
+    guardaCanecas(); E.mugs.push(arred(m)); E.mugSel = E.mugs.length - 1; E.mugsMudou = true; E.dirty = true; if (tool !== 'zona') setTool('zona'); painel(); render();
   };
-  $('mugDel').onclick = () => { if (!E.mugs[E.mugSel]) return; E.mugs.splice(E.mugSel, 1); E.mugSel = Math.max(0, E.mugSel - 1); E.mugsMudou = true; E.dirty = true; painel(); render(); };
+  $('mugDel').onclick = () => { if (!E.mugs[E.mugSel]) return; guardaCanecas(); E.mugs.splice(E.mugSel, 1); E.mugSel = Math.max(0, E.mugSel - 1); E.mugsMudou = true; E.dirty = true; painel(); render(); };
   $('mugIA').onclick = () => {
     if (!E.alpha.some((v) => v > 127)) { toast('Crie a máscara primeiro (Reconhecer produto): a área da arte é calculada a partir dela.', true); return; }
     const g = MugFit.calcular(E.alpha, E.W, E.H, (E.mugs && E.mugs.length) || E.sc.qtd || 0);
     if (!g.length) { toast('Não encontrei canecas na máscara.', true); return; }
-    E.mugs = g; E.mugSel = 0; E.mugsMudou = true; E.dirty = true; if (tool !== 'zona') setTool('zona'); painel(); render();
+    guardaCanecas(); E.mugs = g; E.mugSel = 0; E.mugsMudou = true; E.dirty = true; if (tool !== 'zona') setTool('zona'); painel(); render();
     toast(`Área da arte calculada para ${g.length} caneca(s) ✓ Confira na prévia e ajuste se precisar.`);
   };
-  $('mugReset').onclick = () => { if (!E.sc.base || !E.sc.base.mugs) return; E.mugs = JSON.parse(JSON.stringify(E.sc.base.mugs)); E.mugSel = 0; E.mugsMudou = true; E.dirty = true; painel(); render(); };
+  $('mugReset').onclick = () => { if (!E.sc.base || !E.sc.base.mugs) return; guardaCanecas(); E.mugs = JSON.parse(JSON.stringify(E.sc.base.mugs)); E.mugSel = 0; E.mugsMudou = true; E.dirty = true; painel(); render(); };
   $('mugCmdBtn').onclick = comandoCaneca;
   $('mugCmd').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); comandoCaneca(); } };
 
