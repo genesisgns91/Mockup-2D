@@ -8,7 +8,7 @@
      handle           lado da alça (-1 esquerda, 1 direita); half: metade da arte que fica de frente
    A faixa da arte fica um pouco abaixo da borda e acima do fundo, como nas cenas feitas à mão. */
 const MugFit = (() => {
-  const MARGEM_TOPO = -.014, MARGEM_BASE = 0;              // fração da altura do corpo
+  const MARGEM_TOPO = .006;   // fração da altura: o lábio da borda fica logo acima              // fração da altura do corpo
 
   function comps(bin, W, H) {                                 // componentes 4-conectados (área e caixa)
     const L = new Int32Array(W * H), q = new Int32Array(W * H), st = []; let n = 0;
@@ -46,23 +46,30 @@ const MugFit = (() => {
     /* borda e base: elipses ajustadas por mínimos quadrados em todas as colunas do corpo (|s| ≤ 0,85).
        Topo da máscara = metade de TRÁS da borda: y = yc − ry·√(1−s²) → a frente da borda fica em yc + ry.
        Base da máscara = frente do fundo:          y = yb + ryB·√(1−s²).  (calibrado nas cenas ajustadas à mão) */
-    const ajusta = (arr, sinal) => {
-      let n = 0, sq = 0, sy = 0, sqq = 0, sqy = 0;
-      for (let x = Math.ceil(cx - .85 * R); x <= Math.floor(cx + .85 * R); x++) {
-        if (x < 0 || x >= w || arr[x] < 0) continue;
-        const s = (x - cx) / R, q = sinal * Math.sqrt(1 - s * s), y = arr[x];
-        n++; sq += q; sy += y; sqq += q * q; sqy += q * y;
+    const ajusta = (arr) => {                                 // y = a + c·√(1−s²), robusto: descarta colunas com vazamento
+      const P = [];
+      for (let x = Math.ceil(cx - .85 * R); x <= Math.floor(cx + .85 * R); x++) if (x >= 0 && x < w && arr[x] >= 0) { const s = (x - cx) / R; P.push([Math.sqrt(1 - s * s), arr[x]]); }
+      let use = P, f = null;
+      for (let it = 0; it < 6; it++) {
+        let n = 0, sq = 0, sy = 0, sqq = 0, sqy = 0;
+        for (const [q, y] of use) { n++; sq += q; sy += y; sqq += q * q; sqy += q * y; }
+        const d = n * sqq - sq * sq; if (n < 6 || Math.abs(d) < 1e-9) return f;
+        const c = (n * sqy - sq * sy) / d; f = { a: (sy - c * sq) / n, c };
+        const res = P.map(([q, y]) => Math.abs(y - f.a - f.c * q)), mad = mediana(res) || .5, lim = Math.max(2, 3 * mad);
+        const nova = P.filter((_, k) => res[k] <= lim); if (nova.length === use.length) break; use = nova;
       }
-      const d = n * sqq - sq * sq; if (n < 6 || Math.abs(d) < 1e-9) return null;
-      const b = (n * sqy - sq * sy) / d; return { a: (sy - b * sq) / n, b: Math.max(0, sinal * b * sinal) };
+      return f;
     };
-    const tp = ajusta(top, -1), bt = ajusta(bot, 1); if (!tp || !bt) return null;
-    const ryBorda = Math.max(0, -tp.b === 0 ? 0 : tp.b), frenteBorda = tp.a + ryBorda;   // tp: y = a − b·q
-    const ryFundo = Math.max(0, bt.b), frenteBase = bt.a + ryFundo;
-    const alt = Math.max(20, frenteBase - (tp.a - ryBorda));
-    const ryT = ryBorda * .95, yTopC = frenteBorda + alt * MARGEM_TOPO;
-    const ryB = ryFundo * .95, yBotC = frenteBase - alt * MARGEM_BASE;
-    return { cx, R: R * .99, yTopC, ryT, yBotC, ryB, handle, half: handle > 0 ? 1 : 0 };   // (3 canecas: part/parts são definidos no editor)
+    const tp = ajusta(top), bt = ajusta(bot); if (!tp || !bt) return null;
+    // topo da máscara: borda de TRÁS (caneca vazia, c < 0) ou já a borda da FRENTE (caneca com café, c > 0)
+    const ryBorda = Math.abs(tp.c), frenteBorda = tp.a + ryBorda;
+    const ryFundo = Math.max(0, bt.c), frenteBase = bt.a + ryFundo;
+    const alt = Math.max(20, frenteBase - frenteBorda);
+    // a arte começa logo abaixo do lábio da borda e vai até a base; laterais e base com 1,5 px de folga
+    // (o site recorta a arte pela máscara do produto, então a folga nunca vaza para o fundo)
+    const ryT = ryBorda, yTopC = frenteBorda + alt * MARGEM_TOPO;
+    const ryB = ryFundo, yBotC = frenteBase + 1.5;
+    return { cx, R: R + 1.5, yTopC, ryT, yBotC, ryB, handle, half: handle > 0 ? 1 : 0 };
   }
 
   /* alpha: Uint8Array (0-255) da máscara da cerâmica; n: quantas canecas esperar (0 = todas as que achar) */

@@ -8,7 +8,7 @@ const OUT_SIZE=1800;
 let W=OUT_SIZE,H=OUT_SIZE;
 let MUGS=[];let activeScene=null;
 const FRAME_H=960, FRAME_W=Math.round(FRAME_H*210/95);   // área de impressão 210 × 95 mm
-const DEFAULTS={gap:32,margin:0.8,ink:100,vol:130,gloss:55,grain:30};
+const DEFAULTS={gap:32,margin:0,ink:100,vol:130,gloss:55,grain:30};
 const DEBUG=location.search.includes('debug');
 const canvas=document.getElementById('mockup');
 const ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -20,6 +20,14 @@ let basePix=null,outImg=null,frame=null,artImg=null,objectUrl=null,wp=[],artName
 /* basePixO/wpO: a foto SEM a cor escolhida para a caneca. Onde há tinta da arte, ela é aplicada sobre a
    cerâmica original — a cor da caneca (máscara) nunca fica por cima da arte. null = sem cor aplicada. */
 let basePixO=null,wpO=null;
+/* prodMask: máscara do produto (a mesma da troca de cor), no quadro de saída. A arte só é pintada onde ela
+   existe: nunca vaza para o fundo, para a mão que segura a caneca ou para fora da silhueta. */
+let prodMask=null;
+const flipMaskT=M=>{const T=OUT_SIZE,o=new Uint8Array(M.length);for(let y=0;y<T;y++){const r=y*T;for(let x=0;x<T;x++)o[r+x]=M[r+T-1-x];}return o;};
+async function loadProdMask(scene,T,ox,oy,dw,dh){
+  try{const mi=await Cor.loadMask((scene.mask||scene.src.replace('assets/canecas/','assets/canecas/mascaras/').replace(/\.\w+$/,'.webp'))+(scene.v?'?v='+scene.v:''));if(!mi)return null;
+    return Cor.maskPixels(mi,T,T,(g,im)=>g.drawImage(im,-ox,-oy,dw,dh));}catch(e){return null;}
+}
 const say=m=>{statusEl.textContent=m;};
 function loadImage(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src;});}
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -107,6 +115,10 @@ function renderMug(m,idx,P,out){
      com o centro do seu terço (esquerda, meio, direita) na frente da caneca e preenchendo a frente inteira.
      Perto das bordas a arte continua para os lados, como numa foto de caneca de verdade — nada esticado. */
   const trio=pt.n>=3, kAsp=fh/((1-P.m0-P.m1)*Math.max(1,m.yBotC-m.yTopC))*m.R;
+  // o arco visível (do lado sem alça até a faixa da alça) precisa caber inteiro dentro da arte: senão sobraria
+  // cerâmica branca na lateral. Se não couber, a escala diminui; o centro desliza só o necessário para dentro.
+  const th0=hnd<0?-(Math.PI/2-P.gapRad):-Math.PI/2, th1=hnd>0?Math.PI/2-P.gapRad:Math.PI/2;
+  const tk=kAsp*Math.min(1,(fw-1)/(kAsp*(th1-th0))), tc0=Math.min(fw-1-tk*th1,Math.max(-tk*th0,(pt.i+.5)*halfW));
   const OVERPX=m.over!==undefined?m.over:3.5;                                    // sobra no lado oposto à alça: nunca fica margem branca
   // caixa delimitadora (caneca pode estar inclinada)
   let bx0=1e9,bx1=-1e9,by0=1e9,by1=-1e9;
@@ -131,7 +143,7 @@ function renderMug(m,idx,P,out){
             if(Math.abs(s)>=1){ if((Math.abs(s)-1)*m.R>OVERPX)continue; s=Math.sign(s)*.9995; }
             const th=Math.asin(s);
             if(hnd&&th*hnd>Math.PI/2-P.gapRad)continue;          // faixa branca junto à alça (canecas das pontas)
-            const ax=(pt.i+.5)*halfW+th*kAsp;                    // centro do terço na frente da caneca, escala igual à da altura
+            const ax=tc0+th*tk;                                  // centro do terço na frente da caneca, escala igual à da altura
             if(ax<0||ax>fw-1)continue;
             uu=(ax-halfOff)/halfW;
           }else if(hnd===0){                                           // alça atrás: a arte cobre a frente, de borda a borda
@@ -172,7 +184,8 @@ function renderMug(m,idx,P,out){
       // proteção: perto da silhueta, não pinta sobre fundo colorido (pele, folhas, parede)
       let C=C0;
       if(m.mask){C*=m.mask[y*W+x]/255;if(C<=0)continue;}
-      if(m.fullGuard||Math.abs(sRaw)>1-7/m.R){
+      if(prodMask){C*=prodMask[y*W+x]/255;if(C<=0)continue;}
+      else if(m.fullGuard||Math.abs(sRaw)>1-7/m.R){
         // a proteção olha a foto SEM a cor da caneca: a cerâmica pintada não pode ser confundida com o fundo
         const PB=PO||basePix,WB=PO&&WO?(WO[0]+WO[1]+WO[2])/3:W0m;
         const r_=PB[i],g_=PB[i+1],b_=PB[i+2],mx=Math.max(r_,g_,b_),mn=Math.min(r_,g_,b_);
@@ -285,7 +298,7 @@ async function prepareScene(key){
     g.drawImage(baseImg,-ox,-oy,dw,dh);
     const d=g.getImageData(0,0,T,T).data,alpha=new Uint8Array(T*T);
     for(let i=0,p=3;i<alpha.length;i++,p+=4)alpha[i]=d[p];
-    entry={cutout:true,cut:c,mugs:m,alpha,alphaM:null,tintM:tint?await buildTintMask(scene,m,T,ox,oy,dw,dh):null};
+    entry={cutout:true,cut:c,mugs:m,alpha,alphaM:null,tintM:tint?await buildTintMask(scene,m,T,ox,oy,dw,dh):null,pm:await loadProdMask(scene,T,ox,oy,dw,dh)};
     if(scene.fundoOriginal){try{const oi=await loadImage(scene.fundoOriginal+(scene.v?'?v='+scene.v:'')),oc=document.createElement('canvas');oc.width=oc.height=T;
       oc.getContext('2d').drawImage(oi,-ox,-oy,dw,dh);entry.orig=oc;}catch(e){}}
   }else{
@@ -300,7 +313,7 @@ async function prepareScene(key){
     let pxO=null;
     if(tint){const M=await buildTintMask(scene,m,T,ox,oy,dw,dh);if(M){pxO=new Uint8ClampedArray(px);Cor.recolor(px,M,T*T,tint,TINTO);}}
     const w=m.map(mm=>measureWhite(mm,px));m.forEach(mm=>buildSpec(mm,pxO||px));
-    entry={px,pxO,wpO:pxO?m.map(mm=>measureWhite(mm,pxO)):null,mugs:m,wp:w,single:m.length===1};
+    entry={px,pxO,wpO:pxO?m.map(mm=>measureWhite(mm,pxO)):null,mugs:m,wp:w,single:m.length===1,pm:await loadProdMask(scene,T,ox,oy,dw,dh)};
   }
   cache.set(ck,entry);
   while(cache.size>6)cache.delete(cache.keys().next().value);
@@ -323,24 +336,25 @@ function composeCutout(e){
   if(e.tintM&&tint){pxO=new Uint8ClampedArray(px);Cor.recolor(px,bg.mirror?flipMask(e.tintM):e.tintM,T*T,tint,TINTO);}
   const mask=maskFor(e),mugs=e.mugs.map(m=>mirrorMug(m,mask));
   const w=mugs.map(mm=>measureWhite(mm,px));mugs.forEach(mm=>buildSpec(mm,pxO||px));
-  return {px,pxO,wpO:pxO?mugs.map(mm=>measureWhite(mm,pxO)):null,mugs,wp:w};
+  const pm=e.pm?(bg.mirror?(e.pmM||(e.pmM=flipMaskT(e.pm))):e.pm):null;
+  return {px,pxO,wpO:pxO?mugs.map(mm=>measureWhite(mm,pxO)):null,mugs,wp:w,pm};
 }
 let recQueued=false,hintedCut=false;
 function recompose(){
   if(!currentCut||recQueued)return;recQueued=true;
   requestAnimationFrame(()=>{recQueued=false;if(!currentCut)return;
-    const r=composeCutout(currentCut);basePix=r.px;basePixO=r.pxO;wpO=r.wpO;MUGS=r.mugs;wp=r.wp;
+    const r=composeCutout(currentCut);basePix=r.px;basePixO=r.pxO;wpO=r.wpO;prodMask=r.pm;MUGS=r.mugs;wp=r.wp;
     wrap.classList.toggle('transp',bg.type==='color'&&bg.color==='transparent');
     render(true);});
 }
 function flipPx(px){const T=OUT_SIZE,o=new Uint8ClampedArray(px.length);for(let y=0;y<T;y++){const r=y*T*4;for(let x=0;x<T;x++){const s=r+x*4,d=r+(T-1-x)*4;o[d]=px[s];o[d+1]=px[s+1];o[d+2]=px[s+2];o[d+3]=px[s+3];}}return o;}
 function applyEntry(e){
   currentEntry=e;
-  if(e.cutout){const r=composeCutout(e);basePix=r.px;basePixO=r.pxO;wpO=r.wpO;MUGS=r.mugs;wp=r.wp;}
+  if(e.cutout){const r=composeCutout(e);basePix=r.px;basePixO=r.pxO;wpO=r.wpO;prodMask=r.pm;MUGS=r.mugs;wp=r.wp;}
   else if(e.single&&bg.mirror){
     if(!e.mir){const px=flipPx(e.px),pxO=e.pxO?flipPx(e.pxO):null,mugs=e.mugs.map(m=>mirrorMug(m,null));e.mir={px,pxO,wpO:pxO?mugs.map(mm=>measureWhite(mm,pxO)):null,mugs,wp:mugs.map(mm=>measureWhite(mm,px))};mugs.forEach(mm=>buildSpec(mm,pxO||px));}
-    basePix=e.mir.px;basePixO=e.mir.pxO;wpO=e.mir.wpO;MUGS=e.mir.mugs;wp=e.mir.wp;
-  }else{basePix=e.px;basePixO=e.pxO||null;wpO=e.wpO||null;MUGS=e.mugs;wp=e.wp;}
+    basePix=e.mir.px;basePixO=e.mir.pxO;wpO=e.mir.wpO;prodMask=e.pm?(e.pmM||(e.pmM=flipMaskT(e.pm))):null;MUGS=e.mir.mugs;wp=e.mir.wp;
+  }else{basePix=e.px;basePixO=e.pxO||null;wpO=e.wpO||null;prodMask=e.pm||null;MUGS=e.mugs;wp=e.wp;}
 }
 function setSceneMode(e){
   currentCut=e&&e.cutout?e:null;currentEntry=e;

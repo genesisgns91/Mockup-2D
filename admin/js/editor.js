@@ -495,7 +495,8 @@
         if (np >= 3) {                                         // 3 canecas: frente inteira com arte, na proporção certa (igual ao site)
           if (Math.abs(s) >= 1) { if ((Math.abs(s) - 1) * m.R > 3.5) continue; s = Math.sign(s) * .9995; }
           const th = Math.asin(s); if (hnd && th * hnd > Math.PI / 2 - M_GAP) continue;
-          const ax = (m.part + .5) * hw + th * kAsp; if (ax < 0 || ax > MFW - 1) continue;
+          const t0 = hnd < 0 ? -(Math.PI / 2 - M_GAP) : -Math.PI / 2, t1 = hnd > 0 ? Math.PI / 2 - M_GAP : Math.PI / 2, tk = kAsp * Math.min(1, (MFW - 1) / (kAsp * (t1 - t0)));
+          const c0 = Math.min(MFW - 1 - tk * t1, Math.max(-tk * t0, (m.part + .5) * hw)), ax = c0 + th * tk; if (ax < 0 || ax > MFW - 1) continue;
           uu = (ax - off) / hw;
         } else if (hnd === 0) { if (Math.abs(s) >= 1) { if ((Math.abs(s) - 1) * m.R > 3.5) continue; s = Math.sign(s) * .9995; } uu = (Math.asin(s) + Math.PI / 2) / Math.PI; }
         else {

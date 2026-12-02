@@ -77,7 +77,9 @@ function recolor(D,M,n,hex,o={}){
       D[j]=r+(c[0]-fr)*w;D[j+1]=g+(c[1]-fg)*w;D[j+2]=b+(c[2]-fb)*w;
       sOld+=(.2126*fr+.7152*fg+.0722*fb)*w;sNew+=(.2126*c[0]+.7152*c[1]+.0722*c[2])*w;continue;
     }
-    w*=prot(r,g,b);
+    // dentro da máscara (M ≥ 245) a máscara é a verdade: o pixel é produto e recebe a cor, mesmo em sombra
+    // forte, reflexo azulado ou brilho. A proteção (pele, fundo) só vale na borda suave da máscara.
+    if(M[i]<245||o.confiar===false)w*=prot(r,g,b);
     if(w<.01)continue;
     const L=.2126*r+.7152*g+.0722*b,c=novo(lin[r],lin[g],lin[b]),nr=c[0],ng=c[1],nb=c[2];
     sOld+=L*w;sNew+=(.2126*nr+.7152*ng+.0722*nb)*w;
