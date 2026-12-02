@@ -469,24 +469,35 @@
     } catch (e) { /* sem arte de exemplo: só os contornos */ }
   })();
   const mugPiv = (m) => [m.cx, (m.yTopC + m.yBotC) / 2];
-  const hndOf = (m) => m.handle || (m.half === 0 ? -1 : 1);
+  const hndOf = (m) => (m.handle === 0 ? 0 : m.handle || (m.half === 0 ? -1 : 1));
+  /* cenas com 3 canecas: cada uma mostra um terço da arte (esquerda, meio, direita), pela posição na foto */
+  function partes() {
+    if (!E.mugs) return;
+    const n = E.mugs.length, ord = E.mugs.map((m, i) => [m.cx, i]).sort((a, b) => a[0] - b[0]);
+    ord.forEach(([, i], k) => { const m = E.mugs[i]; if (n === 3) { m.parts = 3; m.part = k; } else { delete m.parts; delete m.part; } });
+  }
   function mugImg(m, xu, yu) { const f = (m.rot || 0) * Math.PI / 180, c = Math.cos(f), sn = Math.sin(f), [px, py] = mugPiv(m), dx = xu - px, dy = yu - py; return [px + dx * c - dy * sn, py + dx * sn + dy * c]; }
   function mugUp(m, x, y) { const f = (m.rot || 0) * Math.PI / 180, c = Math.cos(f), sn = Math.sin(f), [px, py] = mugPiv(m), dx = x - px, dy = y - py; return [px + dx * c + dy * sn, py - dx * sn + dy * c]; }
   function arteCanecas(g) {
     if (!arteFrame || !E.mugs) return;
-    const W = E.W, H = E.H, span = Math.PI - M_GAP, vs = 1 - M_M0 - M_M1, hw = MFW / 2;
+    const W = E.W, H = E.H, span = Math.PI - M_GAP, vs = 1 - M_M0 - M_M1;
+    partes();
     for (const m of E.mugs) {
-      const hnd = hndOf(m), os = -hnd, off = (m.half != null ? m.half : hnd > 0 ? 1 : 0) * hw;
+      const hnd = hndOf(m), os = -hnd, np = m.parts || 2, hw = MFW / np, off = (m.part != null ? m.part : m.half != null ? m.half : hnd > 0 ? 1 : 0) * hw;
       let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
       for (const [ux, uy] of [[m.cx - m.R - 8, m.yTopC - m.ryT - 8], [m.cx + m.R + 8, m.yTopC - m.ryT - 8], [m.cx - m.R - 8, m.yBotC + 8], [m.cx + m.R + 8, m.yBotC + 8]]) { const [ix, iy] = mugImg(m, ux, uy); bx0 = Math.min(bx0, ix); bx1 = Math.max(bx1, ix); by0 = Math.min(by0, iy); by1 = Math.max(by1, iy); }
       const x0 = Math.max(0, Math.floor(bx0)), x1 = Math.min(W - 1, Math.ceil(bx1)), y0 = Math.max(0, Math.floor(by0)), y1 = Math.min(H - 1, Math.ceil(by1)), w = x1 - x0 + 1, h = y1 - y0 + 1;
       if (w < 2 || h < 2) continue;
       const id = new ImageData(w, h), o = id.data;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const [xu, yu] = mugUp(m, x + .5, y + .5); let s = (xu - m.cx) / m.R; const so = s * os;
-        if (so >= 1) { if ((so - 1) * m.R > 3.5) continue; s = os * .9995; } else if (so <= -1) continue;
-        const k = Math.sqrt(1 - s * s), th = Math.asin(s), d = os > 0 ? Math.PI / 2 - th : th + Math.PI / 2; if (d > span) continue;
-        const t = d / span, uu = hnd < 0 ? 1 - t : t, yT = m.yTopC - m.ryT * (1 - k), yB = m.yBotC - m.ryB * (1 - k), v = (yu - yT) / (yB - yT);
+        const [xu, yu] = mugUp(m, x + .5, y + .5); let s = (xu - m.cx) / m.R, uu;
+        if (hnd === 0) { if (Math.abs(s) >= 1) { if ((Math.abs(s) - 1) * m.R > 3.5) continue; s = Math.sign(s) * .9995; } uu = (Math.asin(s) + Math.PI / 2) / Math.PI; }
+        else {
+          const so = s * os; if (so >= 1) { if ((so - 1) * m.R > 3.5) continue; s = os * .9995; } else if (so <= -1) continue;
+          const th = Math.asin(s), d = os > 0 ? Math.PI / 2 - th : th + Math.PI / 2; if (d > span) continue;
+          const t = d / span; uu = hnd < 0 ? 1 - t : t;
+        }
+        const k = Math.sqrt(1 - s * s), yT = m.yTopC - m.ryT * (1 - k), yB = m.yBotC - m.ryB * (1 - k), v = (yu - yT) / (yB - yT);
         if (v < M_M0 || v > 1 - M_M1) continue;
         const fx = Math.min(MFW - 1, Math.max(0, (off + uu * hw) | 0)), fy = Math.min(MFH - 1, Math.max(0, ((v - M_M0) / vs * MFH) | 0)), j = (fy * MFW + fx) * 4, q = ((y - y0) * w + (x - x0)) * 4;
         o[q] = arteFrame[j]; o[q + 1] = arteFrame[j + 1]; o[q + 2] = arteFrame[j + 2]; o[q + 3] = arteFrame[j + 3] * .96;
@@ -496,7 +507,7 @@
     }
   }
   function mugAlcas(m) {
-    const o = -hndOf(m), mid = (m.yTopC + m.yBotC) / 2, rz = Math.max(46, (m.yBotC - m.yTopC) * .16);
+    const o = hndOf(m) === 0 ? 1 : -hndOf(m), mid = (m.yTopC + m.yBotC) / 2, rz = Math.max(46, (m.yBotC - m.yTopC) * .16);
     return [['mover', m.cx, mid], ['Re', m.cx - m.R, mid], ['Rd', m.cx + m.R, mid], ['tC', m.cx, m.yTopC], ['tL', m.cx + o * m.R, m.yTopC - m.ryT],
       ['bC', m.cx, m.yBotC], ['bL', m.cx + o * m.R, m.yBotC - m.ryB], ['rot', m.cx, m.yTopC - m.ryT - rz]].map(([id, u, v]) => [id, ...mugImg(m, u, v)]);
   }
@@ -513,7 +524,7 @@
       x.lineWidth = 3.5 * k; x.strokeStyle = '#fff'; x.stroke(); x.lineWidth = 1.8 * k; x.setLineDash(sel ? [] : [8 * k, 6 * k]); x.strokeStyle = sel ? '#873fa0' : '#666'; x.stroke(); x.setLineDash([]);
       const hx = mugImg(m, m.cx - hndOf(m) * -1 * (m.R + 26), (m.yTopC + m.yBotC) / 2);   // seta indicando o lado da alça
       x.fillStyle = sel ? '#873fa0' : '#666'; x.font = `bold ${15 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      const [lx, ly] = mugImg(m, m.cx, m.yBotC + 22); x.fillText(`Caneca ${i + 1}`, lx, ly + 6 * k); x.fillText(hndOf(m) > 0 ? '⟩ alça' : 'alça ⟨', hx[0] + hndOf(m) * 14 * k, hx[1]);
+      const [lx, ly] = mugImg(m, m.cx, m.yBotC + 22); x.fillText(`Caneca ${i + 1}`, lx, ly + 6 * k); if (hndOf(m)) x.fillText(hndOf(m) > 0 ? '⟩ alça' : 'alça ⟨', hx[0] + hndOf(m) * 14 * k, hx[1]); else { const [ax, ay] = mugImg(m, m.cx, m.yTopC - m.ryT - 14); x.fillText('alça atrás', ax, ay); }
       if (!sel) return;
       const al = mugAlcas(m), r = al.find((a) => a[0] === 'rot'), tc = al.find((a) => a[0] === 'tC');
       x.beginPath(); x.moveTo(tc[1], tc[2]); x.lineTo(r[1], r[2]); x.lineWidth = 1.5 * k; x.strokeStyle = '#873fa0'; x.stroke();
@@ -565,7 +576,7 @@
     const qt = (base, pad) => (val == null ? base * pad : num[2] === '%' ? base * val / 100 : num[2] === 'mm' ? val * pxMM : num[2] === 'cm' ? val * 10 * pxMM : val);
     const ops = []; let alca = null;
     const mais = /(aument|maior|amplia|cresc|alarg|estic|mais (larg|alt|comprid))/.test(t2) && !/(curva|borda|topo|base)/.test(t2), menos = /(diminu|menor|reduz|estreit|encolh|menos (larg|alt|comprid))/.test(t2) && !/(curva|borda|topo|base)/.test(t2);
-    if (/alca/.test(t2) && /(esquerda|direita)/.test(t2) && !/(mov|desloc|empurr|lev|pass|arrast)/.test(t2)) alca = /esquerda/.test(t2) ? 'esquerda' : 'direita';
+    if (/alca/.test(t2) && /(esquerda|direita|atras|escondida|sem alca)/.test(t2) && !/(mov|desloc|empurr|lev|pass|arrast)/.test(t2)) alca = /(atras|escondida)/.test(t2) ? 'atras' : /esquerda/.test(t2) ? 'esquerda' : 'direita';
     else if (/(gir|rotac|inclin|tort)/.test(t2)) { const g = val == null ? 1 : val; ops.push({ campo: 'giro', delta: /(esquerda|anti)/.test(t2) ? -g : g }); }
     else if (mais || menos) {
       const sg = mais ? 1 : -1, larg = /(larg|estreit)/.test(t2), alt = /(altura|alta|comprid)/.test(t2);
@@ -610,6 +621,7 @@
         feito.push(`${NOMES_OP[op.campo]} ${d > 0 ? '+' : ''}${op.campo === 'giro' ? d.toFixed(1) + '°' : Math.round(d) + ' px'}`);
       }
       if (j.alca === 'esquerda' || j.alca === 'direita') { m.handle = j.alca === 'esquerda' ? -1 : 1; m.half = m.handle > 0 ? 1 : 0; feito.push('alça à ' + j.alca); }
+      else if (j.alca === 'atras') { m.handle = 0; feito.push('alça atrás'); }
       arred(m);
       if (alvo.length > 1 && feito.length > antes) feito.splice(antes, feito.length - antes, `caneca ${i + 1}: ${feito.slice(antes).join(', ')}`);
     }
@@ -635,11 +647,11 @@
     const n = E.mugs.length; if (E.mugSel >= n) E.mugSel = Math.max(0, n - 1);
     $('mugLista').innerHTML = n ? E.mugs.map((m, i) => `<button type="button" class="chip${i === E.mugSel ? ' on' : ''}" data-i="${i}">Caneca ${i + 1}</button>`).join('') : '<span class="hint">Nenhuma caneca marcada.</span>';
     const m = E.mugs[E.mugSel];
-    $('mugAlca').disabled = $('mugDel').disabled = !m; $('mugAlca').textContent = m ? `Alça: ${hndOf(m) > 0 ? 'direita' : 'esquerda'} ⇄` : 'Alça';
+    $('mugAlca').disabled = $('mugDel').disabled = !m; $('mugAlca').textContent = m ? `Alça: ${['esquerda', 'atrás', 'direita'][hndOf(m) + 1]} ⇄` : 'Alça';
     $('mugCmdBtn').disabled = !n; $('mugReset').disabled = !(E.sc.base && E.sc.base.mugs) || JSON.stringify(E.mugs) === JSON.stringify(E.sc.base.mugs);
   }
   $('mugLista').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; E.mugSel = +b.dataset.i; painelCanecas(); if (tool !== 'zona') setTool('zona'); else render(); };
-  $('mugAlca').onclick = () => { const m = E.mugs[E.mugSel]; if (!m) return; guardaCanecas(); m.handle = -hndOf(m); m.half = m.handle > 0 ? 1 : 0; E.mugsMudou = true; E.dirty = true; painel(); render(); };
+  $('mugAlca').onclick = () => { const m = E.mugs[E.mugSel]; if (!m) return; guardaCanecas(); m.handle = { '-1': 1, '1': 0, '0': -1 }[hndOf(m)]; m.half = m.handle > 0 ? 1 : 0; /* direita → atrás → esquerda */ E.mugsMudou = true; E.dirty = true; painel(); render(); };
   $('mugAdd').onclick = () => {
     const b = E.mugs[E.mugSel], W = E.W, H = E.H;
     const m = b ? { ...b, cx: Math.min(W - b.R, b.cx + b.R * 2.3), handle: 1, half: 1 } : { cx: W / 2, R: Math.round(W * .15), yTopC: Math.round(H * .36), ryT: Math.round(W * .015), yBotC: Math.round(H * .74), ryB: Math.round(W * .03), rot: 0, handle: 1, half: 1 };
@@ -886,6 +898,7 @@
     busy(true, 'Salvando…');
     const s = E.sc, rec = { ...(s.draft || {}), pendente: true, key: s.key, kind: s.kind, id: s.id, nome: s.nome, tipo: s.tipo, isNew: !!s.isNew, deleted: !!s.deleted, manPts: E.manPts, maskBlob: await maskBlob() };
     if (s.kind === 'g') Object.assign(rec, { zona: E.zona }, calibrar());
+    if (s.kind === 'c') partes();
     if (s.kind === 'c' && (E.mugsMudou || s.isNew || (s.draft && s.draft.mugs))) { rec.mugs = JSON.parse(JSON.stringify(E.mugs.map(arred))); E.mugsMudou = false; }
     if (s.kind === 'c') Object.assign(rec, { W: E.W, H: E.H });
     if (s.kind === 'c' && E.mugRecorte && E.mugRecMudou) {   // caneca separada do fundo: PNG com transparência, mesmo tamanho da foto

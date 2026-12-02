@@ -11,6 +11,7 @@ const IA = (() => {
     ecobag: { nome: 'Ecobag', en: 'a plain blank pure white canvas tote bag, flat front panel facing the camera, centered, fully visible including both handles' },
     dupla: { nome: 'Dupla (duas camisetas)', en: 'two people side by side, each wearing a plain blank pure white crew-neck t-shirt, both shirts fully visible, front view' },
     caneca: { nome: 'Caneca (1)', caneca: 1, en: 'one plain blank pure white glossy ceramic coffee mug (classic straight cylindrical 11 oz shape) standing on a surface, seen from the front at eye level, handle visible on the right side, the whole mug fully visible' },
+    caneca3: { nome: 'Canecas (3)', caneca: 3, en: 'three identical plain blank pure white glossy ceramic coffee mugs (classic straight cylindrical 11 oz shape) standing in a row with small gaps, seen from the front at eye level: the left mug handle pointing left, the middle mug facing the camera with its handle hidden behind it, the right mug handle pointing right, all mugs fully visible' },
     caneca2: { nome: 'Canecas (2)', caneca: 2, en: 'two identical plain blank pure white glossy ceramic coffee mugs (classic straight cylindrical 11 oz shape) standing side by side with a small gap, seen from the front at eye level, the left mug handle pointing left and the right mug handle pointing right, both mugs fully visible' },
   };
   const ehCaneca = (tipo) => !!(PRODUTOS[tipo] && PRODUTOS[tipo].caneca);
@@ -85,7 +86,7 @@ Answer with the prompt only, no quotes, no explanations.`;
   }
   /* comando em português → ajustes da área da arte nas canecas (JSON). Unidades: px da foto e graus. */
   async function comandoCaneca(texto, mugs, sel, W, H) {
-    const geo = mugs.map((m, i) => `caneca ${i + 1}${i === sel ? ' (selecionada)' : ''}: centro x=${Math.round(m.cx)}, largura=${Math.round(m.R * 2)}, topo y=${Math.round(m.yTopC)}, base y=${Math.round(m.yBotC)}, curva do topo=${Math.round(m.ryT)}, curva da base=${Math.round(m.ryB)}, giro=${(m.rot || 0).toFixed(1)}°, alça ${m.handle < 0 ? 'esquerda' : 'direita'}`).join('\n');
+    const geo = mugs.map((m, i) => `caneca ${i + 1}${i === sel ? ' (selecionada)' : ''}: centro x=${Math.round(m.cx)}, largura=${Math.round(m.R * 2)}, topo y=${Math.round(m.yTopC)}, base y=${Math.round(m.yBotC)}, curva do topo=${Math.round(m.ryT)}, curva da base=${Math.round(m.ryB)}, giro=${(m.rot || 0).toFixed(1)}°, alça ${m.handle === 0 ? 'atrás' : m.handle < 0 ? 'esquerda' : 'direita'}`).join('\n');
     const pedido = `You convert a Portuguese instruction into adjustments of the print area drawn over mugs in a ${W}x${H} px photo (y grows downward).
 Current mugs:
 ${geo}
@@ -94,7 +95,7 @@ Answer ONLY with one JSON object, no explanations: {"caneca":"sel","ops":[{"camp
 - "caneca": "sel" (selected mug), "todas" (both/all mugs), or the mug number (1-based) when the instruction names one ("da esquerda" = 1, "da direita" = ${mugs.length}).
 - "campo": "x" (move right +, left -), "y" (move down +, up -), "largura" (width: + wider, - narrower), "altura" (height, grows both ways: + taller), "topo" (top edge: + down, - up), "base" (bottom edge: + down, - up), "curvaTopo", "curvaBase" (deeper curve +, flatter -), "giro" (rotation, + clockwise).
 - "valor": the number exactly as said by the user, with its sign; "unidade": "px", "%", "mm", "cm" or "graus" exactly as said. Do NOT convert units. If no amount is given use valor 2 and unidade "%" (giro: 1 "graus"); "um pouco" = 1 "%", "bastante" = 5 "%".
-- "alca": "esquerda" or "direita" only if the instruction changes the handle side, else null.
+- "alca": "esquerda", "direita" or "atras" (handle hidden behind the mug) only if the instruction changes the handle side, else null.
 - Several requests in one sentence = several items in "ops".
 Examples:
 "suba a arte 10px" -> {"caneca":"sel","ops":[{"campo":"y","valor":-10,"unidade":"px"}],"alca":null}

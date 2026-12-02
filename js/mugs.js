@@ -40,7 +40,10 @@ function toImg(m,xu,yu){
   const px=m.cx,py=(m.yTopC+m.yBotC)/2,dx=xu-px,dy=yu-py;
   return [px+dx*cp-dy*sp, py+dx*sp+dy*cp];
 }
-const handleOf=m=>m.handle||(m.half===0?-1:1);
+/* handle: -1 alça à esquerda, 1 à direita, 0 alça atrás (caneca de frente: a frente inteira recebe a arte).
+   part/parts: que pedaço da arte a caneca mostra (cenas de 3 canecas: 0, 1, 2 de 3). Sem isso, vale "half" (metade 0 ou 1 de 2). */
+const handleOf=m=>m.handle===0?0:(m.handle||(m.half===0?-1:1));
+const partOf=m=>{const n=m.parts||2;return {n,i:m.part!=null?m.part:(m.half||0)};};
 
 /* Branco de referência (iluminado) de cada caneca, medido na própria foto */
 function measureWhite(m,px=basePix){
@@ -95,7 +98,7 @@ function renderMug(m,idx,P,out){
   const f=(m.rot||0)*Math.PI/180,cp=Math.cos(f),sp=Math.sin(f);
   const px=m.cx,py=(m.yTopC+m.yBotC)/2;
   const hnd=handleOf(m), outerSign=-hnd;            // lado oposto à alça
-  const fw=frame.w,fh=frame.h,fd=frame.d,halfW=fw/2,halfOff=m.half*halfW;
+  const pt=partOf(m),fw=frame.w,fh=frame.h,fd=frame.d,halfW=fw/pt.n,halfOff=pt.i*halfW;
   const span=Math.PI-P.gapRad;                       // arco coberto pela arte
   const OVERPX=m.over!==undefined?m.over:3.5;                                    // sobra no lado oposto à alça: nunca fica margem branca
   // caixa delimitadora (caneca pode estar inclinada)
@@ -116,14 +119,20 @@ function renderMug(m,idx,P,out){
         for(let sx=0;sx<SX;sx++){
           const xs=x+(sx+.5)/SX,dx=xs-px,dy=ys-py;
           const xu=px+dx*cp+dy*sp, yu=py-dx*sp+dy*cp;
-          let s=(xu-m.cx)/m.R;
-          const so=s*outerSign;
-          if(so>=1){ if((so-1)*m.R>OVERPX)continue; s=outerSign*.9995; }
-          else if(so<=-1)continue;
-          const k=Math.sqrt(1-s*s), th=Math.asin(s);
-          const d=outerSign>0?(Math.PI/2-th):(th+Math.PI/2);   // 0 = lado oposto … π = lado da alça
-          if(d>span)continue;                                  // faixa branca junto à alça
-          const t=d/span, uu=hnd<0?1-t:t;
+          let s=(xu-m.cx)/m.R, uu;
+          if(hnd===0){                                           // alça atrás: a arte cobre a frente, de borda a borda
+            if(Math.abs(s)>=1){ if((Math.abs(s)-1)*m.R>OVERPX)continue; s=Math.sign(s)*.9995; }
+            uu=(Math.asin(s)+Math.PI/2)/Math.PI;
+          }else{
+            const so=s*outerSign;
+            if(so>=1){ if((so-1)*m.R>OVERPX)continue; s=outerSign*.9995; }
+            else if(so<=-1)continue;
+            const th=Math.asin(s);
+            const d=outerSign>0?(Math.PI/2-th):(th+Math.PI/2);   // 0 = lado oposto … π = lado da alça
+            if(d>span)continue;                                  // faixa branca junto à alça
+            const t=d/span; uu=hnd<0?1-t:t;
+          }
+          const k=Math.sqrt(1-s*s);
           const yT=m.yTopC-m.ryT*(1-k), yB=m.yBotC-m.ryB*(1-k);
           const v=(yu-yT)/(yB-yT);
           if(v<P.m0||v>1-P.m1)continue;
@@ -242,7 +251,7 @@ const maskFor=e=>{
   if(!e.alphaM){const T=OUT_SIZE,a=e.alpha,b=new Uint8Array(a.length);for(let y=0;y<T;y++){const r=y*T;for(let x=0;x<T;x++)b[r+x]=a[r+T-1-x];}e.alphaM=b;}
   return e.alphaM;
 };
-const mirrorMug=(m,mask)=>bg.mirror?{...m,cx:OUT_SIZE-m.cx,rot:-m.rot,handle:-(m.handle||1),half:1-m.half,mask}:{...m,mask};
+const mirrorMug=(m,mask)=>bg.mirror?{...m,cx:OUT_SIZE-m.cx,rot:-m.rot,handle:-handleOf(m),half:1-(m.half||0),...(m.part!=null?{part:(m.parts||2)-1-m.part}:{}),mask}:{...m,mask};
 async function prepareScene(key){
   const ck=key+'|'+(tint||'-')+'|'+tintPart;
   if(cache.has(ck)){const e=cache.get(ck);cache.delete(ck);cache.set(ck,e);return e;}

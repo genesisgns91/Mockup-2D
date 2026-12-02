@@ -40,7 +40,9 @@ const MugFit = (() => {
     const [bx0, bx1] = best; if (bx1 - bx0 < 8) return null;
     const cx = (bx0 + bx1) / 2, R = (bx1 - bx0) / 2;
     let esq = 0, dir = 0; for (let x = 0; x < bx0; x++) esq += cnt[x]; for (let x = bx1 + 1; x < w; x++) dir += cnt[x];
-    const handle = dir >= esq ? 1 : -1;
+    let corpo = 0; for (let x = bx0; x <= bx1; x++) corpo += cnt[x];
+    // quase nada de máscara fora do corpo: caneca de frente, com a alça escondida atrás (handle 0)
+    const handle = Math.max(esq, dir) < corpo * .035 ? 0 : dir >= esq ? 1 : -1;
     const at = (arr, fr) => mediana([-.03, 0, .03].map((o) => arr[Math.round(cx + (fr + o) * R)]).filter((v) => v >= 0));
     // silhueta: topo no centro = borda de trás; topo nas laterais = altura da borda. Base: centro = fundo da frente.
     const topoLado = mediana([at(top, -.9), at(top, .9)]), topoCentro = at(top, 0);
@@ -53,7 +55,7 @@ const MugFit = (() => {
     // curva de cima da arte: borda da FRENTE (yBorda + ry no centro) + margem; mesma curvatura da borda
     const ryT = ryBorda, yTopC = yBorda + ryBorda + alt * MARGEM_TOPO;
     const ryB = ryFundo, yBotC = baseCentro - alt * MARGEM_BASE;
-    return { cx, R: R * .99, yTopC, ryT, yBotC, ryB, handle, half: handle > 0 ? 1 : 0 };
+    return { cx, R: R * .99, yTopC, ryT, yBotC, ryB, handle, half: handle > 0 ? 1 : 0 };   // (3 canecas: part/parts são definidos no editor)
   }
 
   /* alpha: Uint8Array (0-255) da máscara da cerâmica; n: quantas canecas esperar (0 = todas as que achar) */
