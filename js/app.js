@@ -36,7 +36,7 @@ const PREMIUM_SET=new Set(typeof PREMIUM!=='undefined'?PREMIUM:[]);
 const groupOf=k=>{const it=ITEMS[k];return it.kind==='g'?GROUPS.find(g=>g.kind==='g'&&g.id===it.cat):GROUPS.find(g=>g.kind==='m'&&g.id===it.theme);};
 const hay=k=>{const g=groupOf(k);return norm(ITEMS[k].name+' '+g.label+' '+(g.tags||'')+(ITEMS[k].kind==='m'?' caneca canecas xicara':''));};
 
-const wrap=$('wrap'),gallery=$('sceneGallery'),chipsEl=$('chips'),themesEl=$('themes'),searchInput=$('searchInput'),searchBox=$('searchBox');
+const wrap=$('wrap'),gallery=$('sceneGallery'),searchInput=$('searchInput'),searchBox=$('searchBox');
 const pill=$('scenePill'),pillIc=$('pillIc'),pillName=$('pillName'),counter=$('counter'),favBtn=$('favBtn');
 let mode='g',active=null,query='',seq=0,filt=store.get('filt','todos'),sub=store.get('sub',null);
 const favs=new Set(store.get('favs',[]));
@@ -54,19 +54,62 @@ function visible(){
   return ORDER.filter(k=>ITEMS[k].cat===filt);
 }
 const navList=()=>{const v=visible();return v.includes(active)?v:ORDER;};
+/* ---------- filtro: botão "Filtrar" + painel (produto e tema) + etiqueta do filtro ativo ---------- */
+const filtroBtn=$('filtroBtn'),filtroPop=$('filtroPop'),filtroAtivo=$('filtroAtivo'),fpFundo=$('fpFundo');
+const PRODS=()=>{const l=[{id:'todos',label:'Todos',icon:'✨'}];
+  if(favs.size||filt==='favoritos')l.push({id:'favoritos',label:'Favoritos',icon:'❤️'});
+  Object.entries(GCATS).forEach(([id,g])=>l.push({id,label:g.short,icon:g.icon}));l.push({id:'caneca',label:'Canecas',icon:'☕'});return l;};
+const cntProd=f=>f==='todos'?ORDER.length:f==='favoritos'?ORDER.filter(k=>favs.has(k)).length:ORDER.filter(k=>ITEMS[k].cat===f).length;
+const prodInfo=f=>PRODS().find(p=>p.id===f)||{label:f,icon:''};
 function renderChips(){
-  const cnt=f=>f==='todos'?ORDER.length:f==='favoritos'?ORDER.filter(k=>favs.has(k)).length:ORDER.filter(k=>ITEMS[k].cat===f).length;
-  const list=[{id:'todos',label:'Todos',icon:'✨'}];
-  if(favs.size||filt==='favoritos')list.push({id:'favoritos',label:'Favoritos',icon:'❤️',cls:'fav-chip'});
-  Object.entries(GCATS).forEach(([id,g])=>list.push({id,label:g.short,icon:g.icon}));list.push({id:'caneca',label:'Canecas',icon:'☕'});
-  chipsEl.innerHTML=list.map(t=>{const on=!query&&t.id===filt;
-    return `<button type="button" class="chip ${t.cls||''} ${on?'active':''}" data-f="${t.id}" aria-pressed="${on}"><span class="ic">${t.icon}</span>${t.label}<span class="n">${cnt(t.id)}</span></button>`;}).join('');
-  const showSub=!query&&filt==='caneca';themesEl.classList.toggle('on',showSub);
-  if(showSub){const mk=ORDER.filter(k=>ITEMS[k].kind==='m');
-    themesEl.innerHTML=[{id:'',label:'Todos os temas',icon:'✨',n:mk.length},...THEMES.map(t=>({...t,n:mk.filter(k=>ITEMS[k].theme===t.id).length}))].filter(t=>t.n).map(t=>{const on=(sub||'')===t.id;
-      return `<button type="button" class="chip ${on?'active':''}" data-s="${t.id}"><span class="ic">${t.icon}</span>${t.label}<span class="n">${t.n}</span></button>`;}).join('');}
-  [chipsEl,themesEl].forEach(c=>{const a=c.querySelector('.chip.active');if(a)requestAnimationFrame(()=>a.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'}));});
+  const ativo=!query&&filt!=='todos',nAtivo=ativo?(filt==='caneca'&&sub?2:1):0,bd=$('filtroBadge');
+  if(bd.hidden===!!nAtivo||bd.textContent!==String(nAtivo)){bd.textContent=nAtivo;bd.hidden=!nAtivo;if(nAtivo)bd.animate([{transform:'scale(.2)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});}
+  filtroBtn.classList.toggle('tem',!!nAtivo);
+  /* etiquetas do filtro ativo (some quando é "Todos") */
+  let h='';
+  if(ativo){const p=prodInfo(filt);h+=`<button type="button" class="fa-tag" data-tira="prod" title="Tirar este filtro"><span>${p.icon}</span>${esc(p.label)}<i>✕</i></button>`;
+    if(filt==='caneca'&&sub){const t=THEMES.find(x=>x.id===sub);if(t)h+=`<span class="fa-sep">›</span><button type="button" class="fa-tag" data-tira="tema" title="Tirar este filtro"><span>${t.icon}</span>${esc(t.label)}<i>✕</i></button>`;}}
+  if(filtroAtivo.dataset.h!==h){filtroAtivo.dataset.h=h;filtroAtivo.innerHTML=h;filtroAtivo.classList.toggle('on',!!h);}
+  if(!filtroPop.hidden)renderPainel();
 }
+function renderPainel(){
+  $('fpProd').innerHTML=PRODS().map((p,i)=>{const on=!query&&p.id===filt;
+    return `<button type="button" role="radio" aria-checked="${on}" class="fp-op${on?' on':''}" data-f="${p.id}" style="--i:${i}"><span class="ic">${p.icon}</span><b>${p.label}</b><small>${cntProd(p.id)}</small><i class="ok">✓</i></button>`;}).join('');
+  const mk=ORDER.filter(k=>ITEMS[k].kind==='m'),showT=!query&&filt==='caneca';
+  $('fpTemasSec').classList.toggle('on',showT);
+  $('fpTemas').innerHTML=[{id:'',label:'Todos os temas',icon:'✨',n:mk.length},...THEMES.map(t=>({...t,n:mk.filter(k=>ITEMS[k].theme===t.id).length}))].filter(t=>t.n).map((t,i)=>{const on=(sub||'')===t.id;
+    return `<button type="button" role="radio" aria-checked="${on}" class="fp-tm${on?' on':''}" data-s="${t.id}" style="--i:${i}"><span class="ic">${t.icon}</span>${t.label}<small>${t.n}</small></button>`;}).join('');
+  const n=visible().length,el=$('fpN');
+  $('fpNt').textContent=n===1?'cenário':'cenários';
+  if(el.textContent!==String(n)){el.textContent=n;el.animate([{transform:'translateY(-6px)',opacity:0},{transform:'none',opacity:1}],{duration:260,easing:'ease-out'});}
+}
+function abrirFiltro(){
+  if(!filtroPop.hidden)return;
+  filtroPop.style.setProperty('--fp-top',(document.querySelector('.lib-top').offsetHeight+6)+'px');
+  renderPainel();filtroPop.hidden=false;fpFundo.hidden=false;filtroBtn.setAttribute('aria-expanded','true');filtroBtn.classList.add('aberto');
+  filtroPop.classList.remove('sai');void filtroPop.offsetWidth;filtroPop.classList.add('entra');
+  requestAnimationFrame(()=>{const a=filtroPop.querySelector('.fp-op.on')||filtroPop.querySelector('.fp-op');a&&a.focus({preventScroll:true});});
+}
+function fecharFiltro(foco){
+  if(filtroPop.hidden)return;
+  filtroBtn.setAttribute('aria-expanded','false');filtroBtn.classList.remove('aberto');fpFundo.hidden=true;
+  filtroPop.classList.remove('entra');filtroPop.classList.add('sai');
+  setTimeout(()=>{if(filtroPop.classList.contains('sai')){filtroPop.hidden=true;filtroPop.classList.remove('sai');}},200);
+  if(foco)filtroBtn.focus();
+}
+filtroBtn.addEventListener('click',e=>{ripple(filtroBtn,e);filtroPop.hidden?abrirFiltro():fecharFiltro();});
+$('filtroFechar').addEventListener('click',()=>fecharFiltro(true));
+$('fpVer').addEventListener('click',()=>fecharFiltro(true));
+$('fpLimpar').addEventListener('click',e=>{ripple(e.currentTarget,e);selectFilter('todos');});
+fpFundo.addEventListener('click',()=>fecharFiltro());
+document.addEventListener('pointerdown',e=>{if(!filtroPop.hidden&&!filtroPop.contains(e.target)&&!filtroBtn.contains(e.target))fecharFiltro();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!filtroPop.hidden){e.stopPropagation();fecharFiltro(true);}},true);
+$('fpProd').addEventListener('click',e=>{const c=e.target.closest('.fp-op');if(!c)return;ripple(c,e);
+  const f=c.dataset.f;selectFilter(f,f==='caneca'?sub:null);
+  if(f==='caneca')requestAnimationFrame(()=>$('fpTemasSec').scrollIntoView({block:'nearest',behavior:'smooth'}));});
+$('fpTemas').addEventListener('click',e=>{const c=e.target.closest('.fp-tm');if(!c)return;ripple(c,e);selectFilter('caneca',c.dataset.s||null);});
+filtroAtivo.addEventListener('click',e=>{const t=e.target.closest('[data-tira]');if(!t)return;
+  t.classList.add('saindo');setTimeout(()=>t.dataset.tira==='tema'?selectFilter('caneca',null):selectFilter('todos'),160);});
 function thumbEl(k,i){
   const it=ITEMS[k],b=document.createElement('button');b.type='button';b.className='thumb'+(k===active?' active':'');b.dataset.key=k;
   b.style.setProperty('--i',Math.min(i,16));b.setAttribute('aria-label',it.name);if(k===active)b.setAttribute('aria-current','true');
@@ -154,8 +197,6 @@ gallery.addEventListener('click',e=>{
   ripple(th,e);if(th.dataset.key!==active)load(th.dataset.key);
 });
 gallery.addEventListener('pointerover',e=>{const t=e.target.closest('.thumb');if(t&&ITEMS[t.dataset.key].kind==='g')new Image().src=`assets/cena-${p2(ITEMS[t.dataset.key].id)}.webp`;});
-chipsEl.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;ripple(c,e);selectFilter(c.dataset.f,c.dataset.f==='caneca'?sub:null);});
-themesEl.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;ripple(c,e);selectFilter('caneca',c.dataset.s);});
 let searchTimer=null;
 searchInput.addEventListener('input',()=>{
   clearTimeout(searchTimer);

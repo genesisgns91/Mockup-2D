@@ -177,12 +177,28 @@
           <input id="searchInput" type="search" placeholder="Buscar… (camiseta, ecobag, Natal, zen)" autocomplete="off" aria-label="Buscar cenário">
           <button type="button" id="searchClear" aria-label="Limpar busca">✕</button>
         </div>
+        <button class="filtro-btn" id="filtroBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="filtroPop" title="Filtrar cenários">
+          <svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path class="l1" d="M4 7h16"/><path class="l2" d="M7 12h10"/><path class="l3" d="M10 17h4"/></svg>
+          <span class="txt">Filtrar</span><b class="badge" id="filtroBadge" hidden>1</b>
+        </button>
         <button class="iconbtn expand" id="expandBtn" type="button" title="Ver todos os cenários (G)" aria-label="Ver todos os cenários"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
       </div>
+    <div class="filtro-ativo" id="filtroAtivo" aria-live="polite"></div>
+    <div class="filtro-pop" id="filtroPop" role="dialog" aria-label="Filtrar cenários" hidden>
+      <div class="fp-head"><b>Filtrar cenários</b><button type="button" class="fp-x" id="filtroFechar" aria-label="Fechar filtros">✕</button></div>
+      <div class="fp-body">
+        <div class="fp-t">Produto</div>
+        <div class="fp-grid" id="fpProd" role="radiogroup" aria-label="Produto"></div>
+        <div class="fp-temas" id="fpTemasSec"><div class="fp-in">
+          <div class="fp-t">Tema da caneca</div>
+          <div class="fp-tgrid" id="fpTemas" role="radiogroup" aria-label="Tema da caneca"></div>
+        </div></div>
+      </div>
+      <div class="fp-foot"><button type="button" class="fp-limpar" id="fpLimpar">Limpar</button><button type="button" class="btn primary fp-ver" id="fpVer"><span class="fp-ver-t">Ver <span id="fpN">0</span> <span id="fpNt">cenários</span></span></button></div>
+    </div>
+    <div class="fp-fundo" id="fpFundo" hidden></div>
     <div class="lib-body">
-      <div class="chips" id="chips" role="group" aria-label="Produtos"></div>
-      <div class="chips sub" id="themes" role="group" aria-label="Temas das canecas"></div>
       <div class="grid" id="sceneGallery" aria-label="Galeria de cenários"></div>
     </div>
   </section>
