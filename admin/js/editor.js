@@ -44,12 +44,40 @@
       default: return true;
     }
   }
+  /* ================= ordem das miniaturas no site (arrastar e soltar) ================= */
+  const chaveSite = (s) => (s.kind === 'g' ? 'g' + p2(s.id) : s.id);
+  const ordemPadrao = () => allScenes().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'g' ? -1 : 1) || (a.kind === 'g' ? a.id - b.id : ((CANECAS_META[a.id] || {}).order || 1e6) - ((CANECAS_META[b.id] || {}).order || 1e6))).map(chaveSite);
+  const ORDEM_KEY = 'almatie-admin-ordem';
+  let ordemPend = null; try { ordemPend = JSON.parse(localStorage.getItem(ORDEM_KEY) || 'null'); } catch (e) { ordemPend = null; }
+  let ordemPub = typeof ORDEM !== 'undefined' && ORDEM.length ? ORDEM : null;     // a ordem que está no site
+  const ordemAtual = () => ordemPend || ordemPub || ordemPadrao();
+  function posicoes() { const o = ordemAtual(), p = new Map(o.map((k, i) => [k, i])), d = ordemPadrao(); d.forEach((k, i) => { if (!p.has(k)) p.set(k, 1e6 + i); }); return p; }
+  function salvaOrdem(o) { ordemPend = o; try { localStorage.setItem(ORDEM_KEY, JSON.stringify(o)); } catch (e) { /* sem armazenamento: fica só nesta sessão */ } contarPendentes(); renderList(); }
+  function moverNaOrdem(de, para, depois) {
+    const p = posicoes(), o = [...p.keys()].sort((a, b) => p.get(a) - p.get(b)).filter((k) => k !== de), i = o.indexOf(para);
+    if (i < 0) return; o.splice(depois ? i + 1 : i, 0, de); salvaOrdem(o);
+  }
+  $('ordemPadrao').onclick = () => { if (!confirm('Voltar a ordem das miniaturas para a padrão (camisetas e ecobags pelo número, depois canecas)?')) return; salvaOrdem(ordemPadrao()); toast('Ordem padrão aplicada. Publique para levar ao site.'); };
+  let arrastaKey = null;
+  $('lista').addEventListener('dragstart', (e) => { const b = e.target.closest('.it'); if (!b) return; arrastaKey = b.dataset.k; b.classList.add('arrastando'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', arrastaKey); });
+  $('lista').addEventListener('dragend', () => { arrastaKey = null; $('lista').querySelectorAll('.arrastando,.antes,.depois').forEach((x) => x.classList.remove('arrastando', 'antes', 'depois')); });
+  const ladoDrop = (e, b) => { const r = b.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
+  $('lista').addEventListener('dragover', (e) => {
+    const b = e.target.closest('.it'); if (!b || !arrastaKey) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    $('lista').querySelectorAll('.antes,.depois').forEach((x) => x.classList.remove('antes', 'depois'));
+    if (b.dataset.k !== arrastaKey) b.classList.add(ladoDrop(e, b) ? 'depois' : 'antes');
+  });
+  $('lista').addEventListener('drop', (e) => {
+    const b = e.target.closest('.it'); if (!b || !arrastaKey) return; e.preventDefault();
+    if (b.dataset.k !== arrastaKey) { const s1 = scene(arrastaKey), s2 = scene(b.dataset.k); if (s1 && s2) moverNaOrdem(chaveSite(s1), chaveSite(s2), ladoDrop(e, b)); }
+  });
+
   function renderList() {
-    const L = allScenes().filter(passa).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'g' ? -1 : 1) || (a.kind === 'g' ? a.id - b.id : 0));
+    const P = posicoes(), L = allScenes().filter(passa).sort((a, b) => P.get(chaveSite(a)) - P.get(chaveSite(b)));
     $('lista').innerHTML = L.map((s) => {
       const th = s.draft && s.draft.thumbBlob ? urlOf('t' + s.key, s.draft.thumbBlob) : s.thumb;
       const st = s.draft && s.draft.pendente === false ? '<span class="st pub">✓ publicado</span>' : s.deleted ? '<span class="st x">excluir</span>' : s.isNew ? '<span class="st nv">novo</span>' : s.draft ? '<span class="st dr">● não publicado</span>' : '';
-      return `<button type="button" class="it${E.key === s.key ? ' on' : ''}${s.deleted ? ' del' : ''}" data-k="${s.key}" title="${s.nome}"><img loading="lazy" src="${th}" alt="">${st}<span class="lb">${s.kind === 'g' ? '#' + s.id + ' · ' : ''}${s.nome.replace(/^(Camiseta (masculina|feminina)|Ecobag|Dupla) · /, '')}</span></button>`;
+      return `<button type="button" draggable="true" class="it${E.key === s.key ? ' on' : ''}${s.deleted ? ' del' : ''}" data-k="${s.key}" title="${s.nome}"><img loading="lazy" src="${th}" alt="">${st}<span class="lb">${s.kind === 'g' ? '#' + s.id + ' · ' : ''}${s.nome.replace(/^(Camiseta (masculina|feminina)|Ecobag|Dupla) · /, '')}</span></button>`;
     }).join('') || '<p class="hint" style="grid-column:1/-1">Nada neste filtro.</p>';
   }
   $('lista').onclick = async (e) => { const b = e.target.closest('.it'); if (!b) return; if (E.dirty && !confirm('Há alterações não salvas neste cenário. Trocar mesmo assim?')) return; await abrir(b.dataset.k); };
@@ -1089,9 +1117,14 @@ const CANECAS_AJUSTES=${JSON.stringify(aj)};
 for(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES[k],CANECAS_AJUSTES[k]);
 ` });
     }
+    if (ordemPend) {                                           // ordem das miniaturas mudou: publica data/ordem.js
+      const ok = new Set(allScenes().filter((s) => !s.deleted).map(chaveSite)), o = [...posicoes().entries()].sort((a, b) => a[1] - b[1]).map(([k]) => k).filter((k) => ok.has(k));
+      files.push({ name: 'data/ordem.js', data: `/* Ordem das miniaturas no site (definida no admin arrastando as miniaturas — gerado automaticamente).\n   Chaves: "g05" = cenário 05 de camiseta/ecobag; os demais nomes = cenários de caneca. Itens fora da lista vão para o fim. */\nconst ORDEM=${JSON.stringify(o)};\n` });
+      leia.push('nova ordem das miniaturas');
+    }
     return { files, del, leia, pend, V };
   }
-  function contarPendentes() { const n = pendentes().length; $('pubCnt').hidden = !n; $('pubCnt').textContent = n; }
+  function contarPendentes() { const n = pendentes().length + (ordemPend ? 1 : 0); $('pubCnt').hidden = !n; $('pubCnt').textContent = n; }
 
   $('btnExport').onclick = async () => {
     const { files, del, leia } = montarPacote(); if (!files.length && !del.length) { toast('Nada pendente para exportar.'); return; }
@@ -1129,6 +1162,7 @@ for(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES
       const c = await GH.publicar(files, del, msg, (m, p) => busy(true, m, p));
       const agora = Date.now();
       for (const d of pend) { const rec = { ...d, pendente: false, publicadoEm: agora, commit: c.sha, v: V }; await Store.put(rec); drafts.set(d.key, rec); }
+      if (ordemPend) { ordemPub = ordemPend; ordemPend = null; try { localStorage.removeItem(ORDEM_KEY); } catch (e) { /* ok */ } }
       if (E.key && drafts.has(E.key)) E.sc = scene(E.key);
       renderList(); contarPendentes(); busy(false);
       toast('Publicado ✓ O site atualiza em 1 a 3 minutos (use Ctrl+F5 para ver).');

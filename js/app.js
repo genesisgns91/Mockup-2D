@@ -28,6 +28,8 @@ const ITEMS={},ORDER=[];
 CENARIOS.forEach(c=>{const k='g'+p2(c.id);ITEMS[k]={key:k,kind:'g',id:c.id,cat:c.tipo,name:c.nome,thumb:`assets/thumbs/cena-${p2(c.id)}.webp`};ORDER.push(k);});
 Object.keys(CANECAS_META).sort((a,b)=>CANECAS_META[a].order-CANECAS_META[b].order).forEach(k=>{
   ITEMS[k]={key:k,kind:'m',cat:'caneca',theme:CANECAS_META[k].theme,name:CANECAS_SCENES[k].name,thumb:CANECAS_META[k].thumb};ORDER.push(k);});
+/* ordem definida no admin (data/ordem.js): quem não está na lista mantém a ordem padrão, no fim */
+if(typeof ORDEM!=='undefined'&&ORDEM.length){const pos=new Map(ORDEM.map((k,i)=>[k,i])),pad=new Map(ORDER.map((k,i)=>[k,i]));ORDER.sort((a,b)=>(pos.has(a)?pos.get(a):1e6+pad.get(a))-(pos.has(b)?pos.get(b):1e6+pad.get(b)));}
 const groupOf=k=>{const it=ITEMS[k];return it.kind==='g'?GROUPS.find(g=>g.kind==='g'&&g.id===it.cat):GROUPS.find(g=>g.kind==='m'&&g.id===it.theme);};
 const hay=k=>{const g=groupOf(k);return norm(ITEMS[k].name+' '+g.label+' '+(g.tags||'')+(ITEMS[k].kind==='m'?' caneca canecas xicara':''));};
 

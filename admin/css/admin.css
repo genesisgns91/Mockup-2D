@@ -156,3 +156,11 @@ button{cursor:pointer}
 #cardRecorte{display:none;border-color:#28dc78;box-shadow:0 0 0 3px #28dc7822}
 .panel.rc #cardRecorte{display:block}
 .panel.rc .card:not(#cardRecorte),.panel.rc .save{display:none}
+
+/* ordem das miniaturas (arrastar) */
+.ordemDica{margin:2px 0 8px;font-size:11.5px}
+.lnk{background:none;border:0;padding:0;color:var(--purple);text-decoration:underline;cursor:pointer;font:inherit}
+.it[draggable=true]{cursor:grab}
+.it.arrastando{opacity:.35}
+.it.antes::before,.it.depois::after{content:'';position:absolute;top:0;bottom:0;width:4px;background:var(--pink);z-index:3;border-radius:2px}
+.it.antes::before{left:0}.it.depois::after{right:0}
