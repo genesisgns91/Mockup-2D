@@ -217,3 +217,6 @@ button{cursor:pointer}
 .pl-3d .m3 b{font-size:10px;font-weight:800;border-radius:99px;padding:1px 7px;background:#f1ecf2;color:#8a7d96}
 .pl-3d .m3.nv1{border-color:#7b4bb3;background:#f5effb}.pl-3d .m3.nv1 b{background:linear-gradient(135deg,#7b4bb3,#4f2a86);color:#fff}
 .pl-3d .m3.nv2{border-color:#f6b500;background:#fff8e1}.pl-3d .m3.nv2 b{background:#f6b500;color:#fff}
+
+/* cursor do pincel (fica nítido em qualquer zoom) */
+.bcur{position:absolute;pointer-events:none;border:1.5px solid #1f9d55;border-radius:50%;box-shadow:0 0 0 1px #ffffffb0,inset 0 0 0 1px #ffffffb0;z-index:2}

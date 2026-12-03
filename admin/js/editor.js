@@ -223,7 +223,7 @@ const PREMIUM=${so(vit('premium'))};
   function compositar() {
     if (!E.recorte) return;
     const f = E.fundos[E.fi], W = E.recorte.cut.width, H = E.recorte.cut.height, g = E.img.getContext('2d', { willReadFrequently: true });
-    Fundo.compor(g, W, H, E.arrastando ? assarRecorte(E.modelo) : E.recorte.cut, f._im || null, f);
+    Fundo.compor(g, W, H, E.arrastando ? assarRecorte(E.modelo) : E.recorte.cut, f._im || null, E.arrastando || E.luzOff ? { ...f, _semLuz: true } : f);
     E.D = g.getImageData(0, 0, W, H).data; corCache = null;
     if (E.key) render();
   }
@@ -234,7 +234,35 @@ const PREMIUM=${so(vit('premium'))};
     $('bgSem').checked = !!f.transparente; $('bgOpcoes').hidden = !!f.transparente; $('bgPos').hidden = !f._im || !!f.transparente;
     $('bgNome').value = f.nome; $('bgCor').value = f.cor || '#d9d2cb'; $('bgDesf').value = f.desfoque; $('bgDesfV').textContent = f.desfoque + ' px'; $('bgSombra').value = Math.round(f.sombra * 100); $('bgSombraV').textContent = Math.round(f.sombra * 100) + '%';
     $('bgTirar').disabled = !f._im; $('bgDel').disabled = E.fundos.length < 2; $('bgPrinc').disabled = E.fi === 0;
+    painelLuz();
   }
+  /* ----- luz do cenário (por fundo) ----- */
+  const LUZ0 = { cor: 0, exp: 0, dir: 0, ang: 0, borda: 0 };
+  const setaDe = (a) => ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][Math.round(((a % 360) + 360) % 360 / 45) % 8];
+  function painelLuz() {
+    const L = { ...LUZ0, ...(fa().luz || {}) };
+    $('luzCor').value = Math.round(L.cor * 100); $('luzCorV').textContent = Math.round(L.cor * 100) + '%';
+    $('luzExp').value = Math.round(L.exp * 100); $('luzExpV').textContent = (L.exp > 0 ? '+' : '') + Math.round(L.exp * 100);
+    $('luzDir').value = Math.round(L.dir * 100); $('luzDirV').textContent = Math.round(L.dir * 100) + '%';
+    $('luzAng').value = Math.round(L.ang); $('luzAngV').textContent = setaDe(L.ang + 180);   // seta = para onde a luz vai
+    $('luzBorda').value = Math.round(L.borda * 100); $('luzBordaV').textContent = Math.round(L.borda * 100) + '%';
+    $('luzComparar').disabled = !Fundo.temLuz(fa().luz);
+  }
+  const mudaLuz = (campo, v) => { const f = fa(); f.luz = { ...LUZ0, ...(f.luz || {}), [campo]: v }; if (!Fundo.temLuz(f.luz)) delete f.luz; mudouFundo(); };
+  $('luzCor').oninput = (e) => mudaLuz('cor', e.target.value / 100);
+  $('luzExp').oninput = (e) => mudaLuz('exp', e.target.value / 100);
+  $('luzDir').oninput = (e) => mudaLuz('dir', e.target.value / 100);
+  $('luzAng').oninput = (e) => mudaLuz('ang', +e.target.value);
+  $('luzBorda').oninput = (e) => mudaLuz('borda', e.target.value / 100);
+  $('luzZero').onclick = () => { delete fa().luz; mudouFundo(); };
+  $('luzAuto').onclick = () => {
+    const f = fa(); if (f.transparente) return;
+    const L = Fundo.autoLuz(E.W, E.H, E.recorte.cut, f._im || null, f);
+    if (!L) { toast('Não consegui ler este fundo (ele precisa aparecer ao redor da modelo).', true); return; }
+    f.luz = L; mudouFundo(); toast('Luz igualada ✓ Refine nos controles se quiser.');
+  };
+  { const b = $('luzComparar'), on = (v) => { if (!E.recorte || E.luzOff === v) return; E.luzOff = v; compositar(); };
+    b.addEventListener('pointerdown', () => on(true)); ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => on(false))); }
   const mudouFundo = () => { E.dirty = true; compositar(); painelFundo(); $('btnSalvar').disabled = false; };
   const fa = () => E.fundos[E.fi];
   $('fundosLista').onclick = (e) => {
@@ -507,7 +535,15 @@ const PREMIUM=${so(vit('premium'))};
     overlay();
   }
   let cursor = null, zDrag = null;
+  /* cursor do pincel em coordenadas de tela: nítido em qualquer zoom; de 1 a 2 mostra exatamente os pixels pintados */
+  function cursorPincel() {
+    const el = $('bcur'), on = !!(E.key && cursor && (tool === 'add' || tool === 'del') && !espaco); el.hidden = !on; if (!on) return;
+    const r = +$('brush').value, z = Z.z; let cx = cursor[0], cy = cursor[1];
+    const rr = r < 3 ? Math.max(.5, r - .5) : r; if (r === 1) { cx = Math.floor(cx) + .5; cy = Math.floor(cy) + .5; }
+    const d = Math.max(4, 2 * rr * z); Object.assign(el.style, { width: d + 'px', height: d + 'px', left: (Z.tx + cx * z - d / 2) + 'px', top: (Z.ty + cy * z - d / 2) + 'px', borderRadius: r === 1 ? '0' : '50%', borderColor: tool === 'add' ? '#1f9d55' : '#d6334f' });
+  }
   function overlay() {
+    cursorPincel();
     if (!E.key) return;
     const x = $('ov').getContext('2d'), W = E.W, H = E.H, k = 1 / Z.z; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W + 2 * PAD, H + 2 * PAD); x.setTransform(1, 0, 0, 1, PAD, PAD);
     if (tool === 'ajuste' && E.recorte) { caixaAjuste(x, k); return; }
@@ -515,7 +551,6 @@ const PREMIUM=${so(vit('premium'))};
       if (E.rc.box) { const b = E.rc.box; x.save(); x.setLineDash([8 * k, 6 * k]); x.lineWidth = 2 * k; x.strokeStyle = '#28dc78aa'; x.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); x.restore(); }
       for (const p of E.rc.autoPts) { x.beginPath(); x.arc(p[0], p[1], 4 * k, 0, 7); x.fillStyle = '#ffffffcc'; x.fill(); }
       for (const [px, py, l] of E.rc.pts) { x.beginPath(); x.arc(px, py, 10 * k, 0, 7); x.fillStyle = l ? '#1f9d55' : '#d6334f'; x.fill(); x.lineWidth = 2.5 * k; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.font = `bold ${15 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l ? '+' : '−', px, py + .5 * k); }
-      if (cursor && (tool === 'add' || tool === 'del')) { x.beginPath(); x.arc(cursor[0], cursor[1], +$('brush').value, 0, 7); x.lineWidth = 1.5 * k; x.strokeStyle = tool === 'add' ? '#1f9d55' : '#d6334f'; x.stroke(); }
       return;
     }
     if (E.sc.kind === 'c' && tool === 'zona') { desenhaCanecas(x, k); return; }
@@ -528,7 +563,6 @@ const PREMIUM=${so(vit('premium'))};
       x.fillStyle = '#fff'; x.font = `bold ${15 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(l ? '+' : '−', px, py + .5 * k);
     }
     if (view === 'duv' || view === 'over') E.sugs.forEach((s, i) => { x.beginPath(); x.arc(s.x, s.y, 14 * k, 0, 7); x.fillStyle = '#e6a700'; x.fill(); x.lineWidth = 2.5 * k; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.font = `bold ${14 * k}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, s.x, s.y + .5 * k); });
-    if (cursor && (tool === 'add' || tool === 'del')) { x.beginPath(); x.arc(cursor[0], cursor[1], +$('brush').value, 0, 7); x.lineWidth = 1.5 * k; x.strokeStyle = tool === 'add' ? '#1f9d55' : '#d6334f'; x.stroke(); }
   }
 
   /* ================= canecas: área da arte (geometria de cada caneca) =================
@@ -835,15 +869,28 @@ const PREMIUM=${so(vit('premium'))};
 
   /* ================= zoom / pan / ferramentas ================= */
   const Z = { z: 1, tx: 0, ty: 0 };
-  function aplicaZ() { $('board').style.transform = `translate(${Z.tx}px,${Z.ty}px) scale(${Z.z})`; $('zVal').textContent = Math.round(Z.z * 100) + '%'; overlay(); }
+  function aplicaZ() { $('board').style.transform = `translate(${Z.tx}px,${Z.ty}px) scale(${Z.z})`; $('cv').style.imageRendering = Z.z >= 3 ? 'pixelated' : 'auto'; $('zVal').textContent = Math.round(Z.z * 100) + '%'; overlay(); }
   function fit() { if (!E.key) return; const r = $('stage').getBoundingClientRect(); Z.z = Math.min(r.width / E.W, r.height / E.H) * .96; Z.tx = (r.width - E.W * Z.z) / 2; Z.ty = (r.height - E.H * Z.z) / 2; aplicaZ(); }
-  function zoomEm(f, cx, cy) { const r = $('stage').getBoundingClientRect(); cx = cx ?? r.width / 2; cy = cy ?? r.height / 2; const nz = Math.min(8, Math.max(.1, Z.z * f)); Z.tx = cx - (cx - Z.tx) * nz / Z.z; Z.ty = cy - (cy - Z.ty) * nz / Z.z; Z.z = nz; aplicaZ(); }
+  function zoomEm(f, cx, cy) { const r = $('stage').getBoundingClientRect(); cx = cx ?? r.width / 2; cy = cy ?? r.height / 2; const nz = Math.min(40, Math.max(.1, Z.z * f)); Z.tx = cx - (cx - Z.tx) * nz / Z.z; Z.ty = cy - (cy - Z.ty) * nz / Z.z; Z.z = nz; aplicaZ(); }
   $('zIn').onclick = () => zoomEm(1.25); $('zOut').onclick = () => zoomEm(.8); $('zFit').onclick = fit; addEventListener('resize', fit);
   $('stage').addEventListener('wheel', (e) => { if (!E.key) return; e.preventDefault(); const r = $('stage').getBoundingClientRect(); zoomEm(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   const pt = (e) => { const r = $('stage').getBoundingClientRect(); return [(e.clientX - r.left - Z.tx) / Z.z, (e.clientY - r.top - Z.ty) / Z.z]; };
   function setTool(t) { if (E.camada === 'recorte' && (t === 'zona' || t === 'ajuste')) { toast('Termine o recorte (Aplicar ou Cancelar) antes de usar esta ferramenta.'); return; } if (t === 'ajuste' && !E.recorte) { toast('O ajuste de modelo e fundo é para cenários recortados (imagem sem fundo).', true); return; } const antes = tool; tool = t; ov.style.cursor = ''; if (E.key && E.sc && E.sc.kind === 'c' && (t === 'zona' || antes === 'zona')) render(); /* a prévia da arte entra/sai junto com a ferramenta */ document.querySelectorAll('.tools button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); $('stage').classList.toggle('pan', t === 'mao'); overlay(); }
   document.querySelector('.tools').onclick = (e) => { const b = e.target.closest('button'); if (b) setTool(b.dataset.t); };
   $('brush').oninput = (e) => { $('brushV').textContent = e.target.value; overlay(); };
+  const tamPincel = (d) => { const b = $('brush'), v = +b.value, n = d > 0 ? (v < 10 ? v + 1 : Math.round(v * 1.15)) : (v <= 10 ? v - 1 : Math.round(v / 1.15)); b.value = Math.max(+b.min, Math.min(+b.max, n)); b.oninput({ target: b }); };
+  const opcoesPincel = () => { $('sensBox').hidden = !$('brushSmart').checked; $('tolBox').hidden = !$('brushCor').checked; };
+  $('brushSmart').addEventListener('change', opcoesPincel); $('brushCor').addEventListener('change', opcoesPincel); opcoesPincel();
+  $('brushSens').oninput = (e) => { $('brushSensV').textContent = e.target.value; };
+  $('brushTol').oninput = (e) => { $('brushTolV').textContent = e.target.value; };
+  /* "só cor parecida": cor amostrada (média 3x3) onde a pincelada começa */
+  let corAlvo = null;
+  function amostraCor(x, y) {
+    if (!$('brushCor').checked) { corAlvo = null; return; }
+    const D = Dm(), W = E.W, H = E.H, X = Math.floor(x), Y = Math.floor(y); let r = 0, g = 0, b = 0, n = 0;
+    for (let yy = Math.max(0, Y - 1); yy <= Math.min(H - 1, Y + 1); yy++) for (let xx = Math.max(0, X - 1); xx <= Math.min(W - 1, X + 1); xx++) { const j = (yy * W + xx) * 4; r += D[j]; g += D[j + 1]; b += D[j + 2]; n++; }
+    corAlvo = n ? [r / n, g / n, b / n] : null;
+  }
 
   let drag = null, espaco = false;
   const ov = $('ov');
@@ -857,7 +904,7 @@ const PREMIUM=${so(vit('premium'))};
     if (E.camada === 'recorte') {
       if (e.button === 2 || ((tool === 'pos' || tool === 'neg') && e.altKey)) { let k = -1, bd = 30 / Z.z; E.rc.pts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; k = i; } }); if (k >= 0) { E.rc.pts.splice(k, 1); rcRefazer(); } return; }
       if (tool === 'pos' || tool === 'neg') { E.rc.pts.push([Math.round(x), Math.round(y), tool === 'pos' ? 1 : 0]); overlay(); rcRefazer(); return; }
-      if (tool === 'add' || tool === 'del') { E.rc.add = Uint8Array.from(E.rc.add); E.rc.del = Uint8Array.from(E.rc.del); drag = { t: 'brush', last: [x, y] }; pinta(x, y, x, y); return; }
+      if (tool === 'add' || tool === 'del') { E.rc.add = Uint8Array.from(E.rc.add); E.rc.del = Uint8Array.from(E.rc.del); drag = { t: 'brush', last: [x, y] }; amostraCor(x, y); pinta(x, y, x, y); return; }
       return;
     }
     if (e.button === 2 || ((tool === 'pos' || tool === 'neg') && e.altKey)) {          // apaga o ponto manual mais próximo
@@ -865,7 +912,7 @@ const PREMIUM=${so(vit('premium'))};
       if (k >= 0) { E.manPts.splice(k, 1); refazerPontos(); } return;
     }
     if (tool === 'pos' || tool === 'neg') { const X = Math.round(x), Y = Math.round(y); E.manPts.push(tool === 'pos' ? [X, Y, 1, grupoDe(X, Y)] : [X, Y, 0, -1]); overlay(); refazerPontos(); return; }
-    if (tool === 'add' || tool === 'del') { E.addL = Uint8Array.from(E.addL); E.delL = Uint8Array.from(E.delL); drag = { t: 'brush', last: [x, y] }; pinta(x, y, x, y); return; }
+    if (tool === 'add' || tool === 'del') { E.addL = Uint8Array.from(E.addL); E.delL = Uint8Array.from(E.delL); drag = { t: 'brush', last: [x, y] }; amostraCor(x, y); pinta(x, y, x, y); return; }
     if (tool === 'zona' && E.sc.kind === 'g') { drag = { t: 'zona', x0: x, y0: y }; }
   });
   ov.addEventListener('pointermove', (e) => {
@@ -903,13 +950,22 @@ const PREMIUM=${so(vit('premium'))};
   function pinta(xa, ya, xb, yb) {
     const rcm = E.camada === 'recorte', r = +$('brush').value, smart = $('brushSmart').checked && !rcm, fab = smart ? fabDe() : null, W = E.W, H = E.H, add = tool === 'add',
       L1 = rcm ? (add ? E.rc.add : E.rc.del) : (add ? E.addL : E.delL), L2 = rcm ? (add ? E.rc.del : E.rc.add) : (add ? E.delL : E.addL);
-    const n = Math.max(1, Math.ceil(Math.hypot(xb - xa, yb - ya) / (r * .3)));
+    // pincel duro (1 a 2): pixel a pixel, mede pelo centro do pixel e sempre pinta o pixel sob o cursor
+    const duro = r < 3, rr = duro ? Math.max(.5, r - .5) : r, R = Math.ceil(rr) + 1;
+    // rigor das bordas: 5 = comportamento original; maior = respeita mais o tecido
+    const sh = (+$('brushSens').value - 5) * .06, ca = (v) => Math.max(.02, Math.min(.98, v)), aA = ca(.25 + sh), aB = ca(.55 + sh), dA = ca(.35 - sh), dB = ca(.7 - sh);
+    const cor = corAlvo && $('brushCor').checked ? corAlvo : null, Dc = cor ? Dm() : null, T = (+$('brushTol').value) * 3;
+    const n = Math.max(1, Math.ceil(Math.hypot(xb - xa, yb - ya) / (rr * .3)));
     for (let s = 0; s <= n; s++) {
-      const cx = xa + (xb - xa) * s / n, cy = ya + (yb - ya) * s / n;
-      for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(H, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x < Math.min(W, Math.ceil(cx + r)); x++) {
-        const d = Math.hypot(x - cx, y - cy); if (d > r) continue;
-        const i = y * W + x; let v = Math.min(1, (r - d) / (r * .3));
-        if (fab) v *= add ? O.sm(.25, .55, fab.F[i]) : 1 - O.sm(.35, .7, fab.F[i]);
+      const cx = xa + (xb - xa) * s / n, cy = ya + (yb - ya) * s / n, fx = Math.floor(cx), fy = Math.floor(cy);
+      for (let y = Math.max(0, fy - R); y < Math.min(H, fy + R + 1); y++) for (let x = Math.max(0, fx - R); x < Math.min(W, fx + R + 1); x++) {
+        let v;
+        if (duro) { if (Math.hypot(x + .5 - cx, y + .5 - cy) > rr && !(x === fx && y === fy)) continue; v = 1; }
+        else { const d = Math.hypot(x - cx, y - cy); if (d > r) continue; v = Math.min(1, (r - d) / (r * .3)); }
+        const i = y * W + x;
+        if (fab) v *= add ? O.sm(aA, aB, fab.F[i]) : 1 - O.sm(dA, dB, fab.F[i]);
+        if (cor) { const j = i * 4, rm = (Dc[j] + cor[0]) / 2, dr = Dc[j] - cor[0], dg = Dc[j + 1] - cor[1], db = Dc[j + 2] - cor[2]; const dc = Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db); v *= 1 - O.sm(T * .6, T, dc); }
+        if (v <= 0) continue;
         const q = Math.round(v * 255); if (q > L1[i]) L1[i] = q; if (255 - q < L2[i]) L2[i] = 255 - q;
       }
     }
@@ -1128,7 +1184,7 @@ const PREMIUM=${so(vit('premium'))};
     if (mudouLista) {
       const ent = (c, d) => {
         const e = { ...c, nome: d.nome, tipo: d.tipo, zona: d.zona || c.zona, ref: d.ref ?? c.ref, dobra: d.dobra ?? c.dobra, escuro: d.escuro ?? c.escuro, v: d.pendente === false ? (d.v || c.v) : V };
-        if (d.recorte === true) { e.recorte = true; e.fundos = (d.fundos || []).map((f) => ({ id: f.id, nome: f.nome, ...(f.transparente ? { transparente: true } : { cor: f.cor, img: !!f.img, ...(f.bw ? { bx: f.bx, by: f.by, bw: f.bw } : { escala: f.escala || 1, px: f.px || 0, py: f.py || 0 }), desfoque: f.desfoque }), sombra: f.sombra })); }
+        if (d.recorte === true) { e.recorte = true; e.fundos = (d.fundos || []).map((f) => ({ id: f.id, nome: f.nome, ...(f.transparente ? { transparente: true } : { cor: f.cor, img: !!f.img, ...(f.bw ? { bx: f.bx, by: f.by, bw: f.bw } : { escala: f.escala || 1, px: f.px || 0, py: f.py || 0 }), desfoque: f.desfoque, ...(f.luz ? { luz: f.luz } : {}) }), sombra: f.sombra })); }
         else if (d.recorte === false) { delete e.recorte; delete e.fundos; }
         return e;
       };
@@ -1350,6 +1406,7 @@ for(const k in CANECAS_AJUSTES)if(CANECAS_SCENES[k])Object.assign(CANECAS_SCENES
       if (p && mv) { e.preventDefault(); guardaCanecas(); p[0] += mv[0]; p[1] += mv[1]; E.mugsMudou = E.dirty = true; render(); return; }
     }
     const mapa = { h: 'mao', p: 'pos', n: 'neg', b: 'add', e: 'del', r: 'zona' }; if (mapa[k]) setTool(mapa[k]);
+    if (k === '[' || k === ']') { tamPincel(k === ']' ? 1 : -1); return; }
     if (k === '+' || k === '=') zoomEm(1.25); if (k === '-') zoomEm(.8); if (k === '0') fit();
     if (k === '1') setView('over'); if (k === '2') setView('cor'); if (k === '3') setView('duv'); if (k === '4') setView('mask'); if (k === '5') setView('orig');
   });

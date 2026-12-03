@@ -53,6 +53,7 @@
       </div>
       <div class="stage" id="stage">
         <div class="board" id="board"><canvas id="cv"></canvas><canvas id="ov"></canvas></div>
+        <div class="bcur" id="bcur" hidden></div>
         <div class="empty" id="empty">Escolha um cenário à esquerda ou crie um novo.</div>
         <div class="busy" id="busy" hidden><div class="spin"></div><div id="busyMsg">Processando…</div><div class="bar"><i id="busyBar"></i></div></div>
       </div>
@@ -66,8 +67,11 @@
           <button data-t="zona" type="button" title="Desenhar a área de impressão da estampa">▭<span>Área da estampa</span></button>
           <button data-t="ajuste" type="button" title="Mover e redimensionar a modelo ou o fundo (cenários recortados)">⤢<span>Posicionar</span></button>
         </div>
-        <label class="mini">Pincel <input id="brush" type="range" min="4" max="120" value="28"><b id="brushV">28</b></label>
+        <label class="mini" title="Tamanho do pincel. Atalhos: [ diminui, ] aumenta. De 1 a 2 o pincel é duro (pixel a pixel).">Pincel <input id="brush" type="range" min="1" max="120" value="28"><b id="brushV">28</b></label>
         <label class="mini chk"><input id="brushSmart" type="checkbox" checked> Respeitar bordas</label>
+        <label class="mini" id="sensBox" title="Quanto o pincel respeita a borda do tecido. 5 = como antes; maior = mais rígido.">Rigor <input id="brushSens" type="range" min="1" max="9" value="5"><b id="brushSensV">5</b></label>
+        <label class="mini chk" title="O pincel só pinta pixels parecidos com a cor onde você começou a pincelada."><input id="brushCor" type="checkbox"> Só cor parecida</label>
+        <label class="mini" id="tolBox" hidden title="Quanto a cor pode variar da cor amostrada no início da pincelada.">Tolerância <input id="brushTol" type="range" min="2" max="80" value="20"><b id="brushTolV">20</b></label>
         <div class="zoom"><button id="zOut" type="button" aria-label="Diminuir zoom">−</button><b id="zVal">100%</b><button id="zIn" type="button" aria-label="Aumentar zoom">+</button><button id="zFit" type="button">Ajustar</button></div>
         <div class="hist"><button id="undo" type="button" title="Desfazer (Ctrl+Z)" disabled>↶</button><button id="redo" type="button" title="Refazer (Ctrl+Shift+Z)" disabled>↷</button></div>
       </div>
@@ -129,6 +133,17 @@
           <div class="btns" style="margin-top:8px"><button class="btn ghost" data-alvo="fundo" type="button">⤢ Ajustar fundo</button><button class="btn ghost" id="bgCentro" type="button">Cobrir o quadro</button></div>
         </div>
         <label class="row">Desfoque <input id="bgDesf" type="range" min="0" max="14" value="0"><b id="bgDesfV">0 px</b></label>
+        <div class="ajuste" id="luzBox" style="margin-top:10px">
+          <b>💡 Luz do cenário</b>
+          <p class="hint">Integra a modelo à luz deste fundo: cor da luz, brilho, de que lado ela vem e o reflexo do ambiente nas bordas. Não mexe na máscara nem na arte. Vale para este fundo e aparece igual no site.</p>
+          <div class="btns"><button class="btn ghost" id="luzAuto" type="button">✨ Igualar luz ao fundo</button><button class="btn ghost" id="luzZero" type="button">Zerar</button></div>
+          <label class="row">Cor da luz <input id="luzCor" type="range" min="0" max="100" value="0"><b id="luzCorV">0%</b></label>
+          <label class="row">Brilho <input id="luzExp" type="range" min="-60" max="30" value="0"><b id="luzExpV">0</b></label>
+          <label class="row">Luz lateral <input id="luzDir" type="range" min="0" max="100" value="0"><b id="luzDirV">0%</b></label>
+          <label class="row" title="A seta mostra para onde a luz vai.">Direção <input id="luzAng" type="range" min="0" max="359" value="0"><b id="luzAngV">→</b></label>
+          <label class="row">Ambiente nas bordas <input id="luzBorda" type="range" min="0" max="100" value="0"><b id="luzBordaV">0%</b></label>
+          <button class="btn ghost wide" id="luzComparar" type="button" style="margin-top:8px">👁 Segure para ver sem o ajuste</button>
+        </div>
         </div>
         <label class="row">Sombra <input id="bgSombra" type="range" min="0" max="100" value="50"><b id="bgSombraV">50%</b></label>
         <div class="btns" style="margin-top:10px"><button class="btn ghost" id="bgPrinc" type="button">Tornar principal</button><button class="btn danger" id="bgDel" type="button">Remover fundo</button></div>
