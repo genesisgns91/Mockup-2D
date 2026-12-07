@@ -133,6 +133,18 @@
           <div class="btns" style="margin-top:8px"><button class="btn ghost" data-alvo="fundo" type="button">⤢ Ajustar fundo</button><button class="btn ghost" id="bgCentro" type="button">Cobrir o quadro</button></div>
         </div>
         <label class="row">Desfoque <input id="bgDesf" type="range" min="0" max="14" value="0"><b id="bgDesfV">0 px</b></label>
+        <div class="ajuste" id="ajBox" style="margin-top:10px">
+          <b>🎨 Ajustes do fundo</b>
+          <p class="hint">Mexem só na imagem de fundo (a modelo, a cor do produto e a arte não mudam). Valem para este fundo e aparecem igual no site.</p>
+          <label class="row">Zoom <input id="ajZoom" type="range" min="100" max="300" value="100"><b id="ajZoomV">100%</b></label>
+          <label class="row">Iluminação <input id="ajLuz" type="range" min="-100" max="100" value="0"><b id="ajLuzV">0</b></label>
+          <label class="row">Contraste <input id="ajContraste" type="range" min="-60" max="60" value="0"><b id="ajContrasteV">0</b></label>
+          <label class="row">Vibração da cor <input id="ajVibracao" type="range" min="-100" max="100" value="0"><b id="ajVibracaoV">0</b></label>
+          <label class="row" title="Esquerda: mais frio (azulado) · direita: mais quente (amarelado)">Temperatura <input id="ajTemp" type="range" min="-100" max="100" value="0"><b id="ajTempV">0</b></label>
+          <label class="row" title="Esquerda: mais verde · direita: mais magenta">Tom <input id="ajTom" type="range" min="-100" max="100" value="0"><b id="ajTomV">0</b></label>
+          <label class="mini chk" style="margin-top:6px"><input id="ajPb" type="checkbox"> Preto e branco</label>
+          <div class="btns" style="margin-top:8px"><button class="btn ghost" id="ajZerar" type="button">Zerar ajustes</button></div>
+        </div>
         <div class="ajuste" id="luzBox" style="margin-top:10px">
           <b>💡 Luz do cenário</b>
           <p class="hint">Integra a modelo à luz deste fundo: cor da luz, brilho, de que lado ela vem e o reflexo do ambiente nas bordas. Não mexe na máscara nem na arte. Vale para este fundo e aparece igual no site.</p>

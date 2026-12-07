@@ -28,8 +28,9 @@ const Fundo = (() => {
         if (f.bw) { w = f.bw * k; h = w * ih / iw; x = f.bx * k; y = f.by * k; }            // posição livre (caixa de ajuste do admin)
         else { const s = Math.max(W / iw, H / ih) * Math.max(1, f.escala || 1); w = iw * s; h = ih * s; x = (W - w) / 2 + (f.px || 0) * (w - W) / 2; y = (H - h) / 2 + (f.py || 0) * (h - H) / 2; }
         const pad = desf > .3 ? desf * 2 : 0;
+        const fonte = temAjuste(f.aj) ? ajustarFundo(bg, f.aj) : bg;   // iluminação, contraste, vibração, equilíbrio de cor, P&B (admin)
         if (desf > .3) g.filter = `blur(${desf}px)`;
-        g.drawImage(bg, x - pad, y - pad, w + pad * 2, h + pad * 2);
+        g.drawImage(fonte, x - pad, y - pad, w + pad * 2, h + pad * 2);
         g.filter = 'none';
       }
     }
@@ -47,6 +48,30 @@ const Fundo = (() => {
     }
     g.drawImage(luz && amostra ? iluminar(cut, W, H, luz, amostra) : cut, 0, 0, W, H);
     g.restore();
+  }
+
+  /* ===== Ajustes da imagem de fundo (feitos no admin, por fundo) =====
+     aj: {luz -100..100 (exposição), contraste -100..100, vibracao -100..100 (saturação), temp -100..100 (frio ↔ quente),
+          tom -100..100 (verde ↔ magenta), pb true/false (preto e branco)}. Feito pixel a pixel (sem ctx.filter), para sair igual em todos os navegadores. */
+  const temAjuste = (a) => !!(a && (a.luz || a.contraste || a.vibracao || a.temp || a.tom || a.pb));
+  const cacheAj = new WeakMap();
+  function ajustarFundo(bg, a) {
+    const chave = [a.luz || 0, a.contraste || 0, a.vibracao || 0, a.temp || 0, a.tom || 0, a.pb ? 1 : 0].join(), velho = cacheAj.get(bg);
+    if (velho && velho.k === chave) return velho.c;
+    const iw = bg.naturalWidth || bg.width, ih = bg.naturalHeight || bg.height;
+    const c = document.createElement('canvas'); c.width = iw; c.height = ih; const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bg, 0, 0, iw, ih);
+    let id; try { id = x.getImageData(0, 0, iw, ih); } catch (e) { return bg; }   // imagem de outra origem: segue sem ajuste
+    const D = id.data, ex = Math.pow(2, (a.luz || 0) / 100), ct = 1 + (a.contraste || 0) / 100, sat = a.pb ? 0 : 1 + (a.vibracao || 0) / 100;
+    const t = (a.temp || 0) / 100, tm = (a.tom || 0) / 100;
+    const gR = ex * (1 + .16 * t + .06 * tm), gG = ex * (1 - .12 * tm), gB = ex * (1 - .16 * t + .06 * tm);
+    for (let j = 0; j < D.length; j += 4) {
+      let r = D[j] * gR, g2 = D[j + 1] * gG, b = D[j + 2] * gB;
+      if (ct !== 1) { r = (r - 128) * ct + 128; g2 = (g2 - 128) * ct + 128; b = (b - 128) * ct + 128; }
+      if (sat !== 1) { const L = .2126 * r + .7152 * g2 + .0722 * b; r = L + (r - L) * sat; g2 = L + (g2 - L) * sat; b = L + (b - L) * sat; }
+      D[j] = r < 0 ? 0 : r > 255 ? 255 : r; D[j + 1] = g2 < 0 ? 0 : g2 > 255 ? 255 : g2; D[j + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+    }
+    x.putImageData(id, 0, 0); cacheAj.set(bg, { k: chave, c }); return c;
   }
 
   /* ===== Luz do cenário: integra o recorte (foto de estúdio) à luz do fundo =====
@@ -116,5 +141,5 @@ const Fundo = (() => {
     }
     x.putImageData(id, 0, 0); cache.set(cut, { k: chave, c }); return c;
   }
-  return { compor, autoLuz, temLuz };
+  return { compor, autoLuz, temLuz, temAjuste };
 })();

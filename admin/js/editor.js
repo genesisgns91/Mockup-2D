@@ -234,8 +234,34 @@ const PREMIUM=${so(vit('premium'))};
     $('bgSem').checked = !!f.transparente; $('bgOpcoes').hidden = !!f.transparente; $('bgPos').hidden = !f._im || !!f.transparente;
     $('bgNome').value = f.nome; $('bgCor').value = f.cor || '#d9d2cb'; $('bgDesf').value = f.desfoque; $('bgDesfV').textContent = f.desfoque + ' px'; $('bgSombra').value = Math.round(f.sombra * 100); $('bgSombraV').textContent = Math.round(f.sombra * 100) + '%';
     $('bgTirar').disabled = !f._im; $('bgDel').disabled = E.fundos.length < 2; $('bgPrinc').disabled = E.fi === 0;
-    painelLuz();
+    painelLuz(); painelAjustes();
   }
+  /* ----- ajustes da imagem de fundo (por fundo): zoom, iluminação, contraste, vibração, temperatura, tom, P&B ----- */
+  const AJ = ['luz', 'contraste', 'vibracao', 'temp', 'tom'];
+  const ajNome = { luz: 'ajLuz', contraste: 'ajContraste', vibracao: 'ajVibracao', temp: 'ajTemp', tom: 'ajTom' };
+  const sinal = (v) => (v > 0 ? '+' : '') + v;
+  // zoom = largura do fundo / largura que cobre o quadro (100% = cobre o quadro inteiro)
+  function larguraCobre(f) { const im = f._im, iw = im.naturalWidth, ih = im.naturalHeight; return iw * Math.max(E.W / iw, E.H / ih) / (E.W / 1254); }
+  function zoomAtual(f) { if (!f._im) return 1; return f.bw ? f.bw / larguraCobre(f) : Math.max(1, f.escala || 1); }
+  function painelAjustes() {
+    const f = fa(); $('ajBox').hidden = !f._im || !!f.transparente; if ($('ajBox').hidden) return;
+    const a = f.aj || {};
+    AJ.forEach((k) => { $(ajNome[k]).value = a[k] || 0; $(ajNome[k] + 'V').textContent = sinal(a[k] || 0); });
+    $('ajPb').checked = !!a.pb; $('ajVibracao').disabled = !!a.pb;
+    const z = Math.round(zoomAtual(f) * 100); $('ajZoom').value = Math.max(100, Math.min(300, z)); $('ajZoomV').textContent = z + '%';
+  }
+  const mudaAj = (campo, v) => { const f = fa(); f.aj = { ...(f.aj || {}), [campo]: v }; if (!f.aj[campo]) delete f.aj[campo]; if (!Fundo.temAjuste(f.aj)) delete f.aj; mudouFundo(); };
+  AJ.forEach((k) => { $(ajNome[k]).oninput = (e) => mudaAj(k, +e.target.value); });
+  $('ajPb').onchange = (e) => mudaAj('pb', e.target.checked);
+  $('ajZerar').onclick = () => { delete fa().aj; mudouFundo(); };
+  $('ajZoom').oninput = (e) => {
+    const f = fa(); if (!f._im) return; const z = +e.target.value / 100;
+    if (f.bw) {                                   // fundo posicionado na caixa: cresce a partir do centro atual
+      const r = f._im.naturalHeight / f._im.naturalWidth, cx = f.bx + f.bw / 2, cy = f.by + f.bw * r / 2, nw = larguraCobre(f) * z;
+      Object.assign(f, { bw: nw, bx: cx - nw / 2, by: cy - nw * r / 2 });
+    } else f.escala = z;
+    mudouFundo();
+  };
   /* ----- luz do cenário (por fundo) ----- */
   const LUZ0 = { cor: 0, exp: 0, dir: 0, ang: 0, borda: 0 };
   const setaDe = (a) => ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][Math.round(((a % 360) + 360) % 360 / 45) % 8];
@@ -1184,7 +1210,7 @@ const PREMIUM=${so(vit('premium'))};
     if (mudouLista) {
       const ent = (c, d) => {
         const e = { ...c, nome: d.nome, tipo: d.tipo, zona: d.zona || c.zona, ref: d.ref ?? c.ref, dobra: d.dobra ?? c.dobra, escuro: d.escuro ?? c.escuro, v: d.pendente === false ? (d.v || c.v) : V };
-        if (d.recorte === true) { e.recorte = true; e.fundos = (d.fundos || []).map((f) => ({ id: f.id, nome: f.nome, ...(f.transparente ? { transparente: true } : { cor: f.cor, img: !!f.img, ...(f.bw ? { bx: f.bx, by: f.by, bw: f.bw } : { escala: f.escala || 1, px: f.px || 0, py: f.py || 0 }), desfoque: f.desfoque, ...(f.luz ? { luz: f.luz } : {}) }), sombra: f.sombra })); }
+        if (d.recorte === true) { e.recorte = true; e.fundos = (d.fundos || []).map((f) => ({ id: f.id, nome: f.nome, ...(f.transparente ? { transparente: true } : { cor: f.cor, img: !!f.img, ...(f.bw ? { bx: f.bx, by: f.by, bw: f.bw } : { escala: f.escala || 1, px: f.px || 0, py: f.py || 0 }), desfoque: f.desfoque, ...(f.luz ? { luz: f.luz } : {}), ...(f.aj ? { aj: f.aj } : {}) }), sombra: f.sombra })); }
         else if (d.recorte === false) { delete e.recorte; delete e.fundos; }
         return e;
       };

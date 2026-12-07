@@ -598,3 +598,62 @@ dialog{border:0;border-radius:18px;padding:0;width:min(760px,94vw);max-height:86
 #linkLoja svg{width:17px;height:17px}
 @media(max-width:1100px){#linkLoja .txt{display:none}}
 @media(max-width:760px){#linkLoja{display:none}}  /* no celular, o logo do Almatiê já leva à loja */
+
+/* ---------- gerar em massa (várias artes × vários cenários) ---------- */
+.massa-atalho{display:block;width:100%;margin:8px 0 2px;padding:7px 10px;border:1px dashed #e3c7da;border-radius:10px;background:#fff7fb;color:#7a4a6e;font-size:12.5px;text-align:left}
+.massa-atalho b{color:#b23c82}
+.massa-atalho:hover{border-color:#d83b87;background:#fdeef6}
+.massa{position:fixed;inset:0;z-index:85;display:grid;place-items:center;background:#1d102a88;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);padding:16px}
+.massa[hidden]{display:none}
+.massa-card{width:min(980px,100%);max-height:min(92vh,900px);max-height:min(92dvh,900px);background:var(--paper);border-radius:22px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px #1d102a66;animation:pop .35s var(--ease)}
+.massa-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.massa-top h2{margin:0;font-size:18px}
+.massa-top p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.massa-corpo{flex:1;min-height:0;overflow:auto;padding:14px 20px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px 20px;align-content:start}
+.massa-sec{min-width:0}
+.massa-sec-cen{grid-row:span 2}
+.massa-sec-t{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.massa-sec-t small{margin-left:auto;color:var(--muted);font-size:12px}
+.massa-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--grad);color:#fff;font-size:12px;font-weight:800}
+.massa-filtros{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.massa-filtros select,.massa-filtros input{border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:#fff;font-size:13px;min-width:0}
+.massa-filtros input{flex:1 1 140px}
+.massa-link{border:0;background:none;color:#b23c82;font-weight:700;font-size:12.5px;padding:4px 6px}
+.massa-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:2px}
+.massa-cena{position:relative;border:2px solid transparent;border-radius:12px;padding:0;background:#fff;overflow:hidden;text-align:left;box-shadow:var(--shadow);transition:border-color .15s,transform .15s var(--ease)}
+.massa-cena img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#f3edf4}
+.massa-cena span{display:block;padding:4px 6px;font-size:11px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.massa-cena:after{content:"";position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;background:#ffffffd9;border:2px solid #d9c9d6}
+.massa-cena.on{border-color:#d83b87}
+.massa-cena.on:after{content:"✓";display:grid;place-items:center;color:#fff;font-size:12px;font-weight:900;background:var(--grad);border-color:transparent}
+.massa-cena.lock{opacity:.5;cursor:not-allowed}
+.massa-cena.lock:after{content:"🔒";border:0;background:#fff;display:grid;place-items:center;font-size:11px}
+.massa-cena:active{transform:scale(.97)}
+.massa-artes{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;margin-top:8px}
+.massa-arte{position:relative;border-radius:10px;overflow:hidden;background:repeating-conic-gradient(#f1eaf0 0 25%,#fff 0 50%) 0 0/14px 14px;border:1px solid var(--line)}
+.massa-arte img{display:block;width:100%;aspect-ratio:1;object-fit:contain}
+.massa-arte span{display:block;padding:2px 5px;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff}
+.massa-arte button{position:absolute;top:4px;right:4px;width:20px;height:20px;border:0;border-radius:50%;background:#2a1838c0;color:#fff;font-size:11px;line-height:20px;padding:0}
+.massa-modos{display:flex;flex-direction:column;gap:8px}
+.massa-modo{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.massa-modo:has(input:checked){border-color:#d83b87;background:#fff7fb}
+.massa-modo input{margin-top:3px;accent-color:#d83b87}
+.massa-modo b{display:block}
+.massa-modo small{color:var(--muted);font-size:12px}
+.massa-rodape{display:flex;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--line);background:#fff}
+.massa-resumo{flex:1;font-size:13px;color:var(--muted)}
+.massa-resumo b{color:var(--ink)}
+.massa-fmt{display:flex;background:#f3edf4;border-radius:10px;padding:3px}
+.massa-fmt button{border:0;background:none;border-radius:8px;padding:6px 10px;font-weight:700;font-size:12px;color:#7a6a86}
+.massa-fmt button.on{background:#fff;color:#b23c82;box-shadow:0 1px 4px #0001}
+#massaGerar:disabled{opacity:.5;pointer-events:none}
+@media (max-width:760px){
+  .massa{padding:0;place-items:end stretch}
+  .massa-card{border-radius:20px 20px 0 0;max-height:94vh;max-height:94dvh}
+  .massa-corpo{grid-template-columns:1fr;padding:12px 14px}
+  .massa-sec-cen{grid-row:auto}
+  .massa-grade{max-height:38vh;grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+  .massa-rodape{flex-wrap:wrap;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+  .massa-resumo{flex:1 1 100%}
+  #massaGerar{flex:1}
+}

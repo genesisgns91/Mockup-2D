@@ -65,6 +65,8 @@
         <button type="button" role="menuitem" data-act="zip-theme"><b id="zipThemeT">Baixar o tema (ZIP)</b><small id="zipThemeS"></small></button>
         <button type="button" role="menuitem" data-act="zip-favs"><b>Baixar favoritos (ZIP)</b><small id="zipFavS"></small></button>
         <button type="button" role="menuitem" data-act="zip-all"><b>Baixar todos (ZIP)</b><small id="zipAllS"></small></button>
+        <hr>
+        <button type="button" role="menuitem" data-act="massa"><b>Gerar em massa</b><small>várias artes em vários cenários, tudo num ZIP</small></button>
       </div>
     </div>
   </div>
@@ -76,6 +78,7 @@
     <div class="field">
       <span class="lbl">Sua arte</span>
       <label class="drop" for="artInput"><span class="di"><svg viewBox="0 0 24 24"><use href="#i-up"/></svg></span><span><b>Enviar nova arte</b><small>PNG, JPG, WebP, GIF ou SVG · ou arraste para a imagem</small></span><input id="artInput" type="file" accept="image/*"></label>
+      <button type="button" class="massa-atalho" id="massaAtalho">📦 Várias artes? <b>Gerar em massa</b></button>
       <div class="artchip" id="artChip"><img id="artThumb" alt=""><span id="artName">Arte de exemplo</span><button type="button" id="artClear" aria-label="Voltar para a arte de exemplo" title="Voltar para a arte de exemplo">✕</button></div>
       <div class="hint" data-only="m">Ideal: PNG com transparência na proporção 210 × 95 mm (aprox. 2,21:1).</div>
       <div class="hint" data-only="g">Prefira PNG com fundo transparente. A mesma arte vale para todos os produtos.</div>
@@ -253,6 +256,43 @@
   <div class="gm-body">
     <nav class="gm-index" id="gmIndex" aria-label="Temas"></nav>
     <div class="gm-scroll" id="gmScroll"></div>
+  </div>
+</div>
+<div class="massa" id="massa" hidden role="dialog" aria-modal="true" aria-labelledby="massaT">
+  <div class="massa-card">
+    <header class="massa-top">
+      <div><h2 id="massaT">Gerar mockups em massa</h2><p>Escolha os cenários, envie as artes e baixe tudo de uma vez num ZIP.</p></div>
+      <button class="iconbtn" id="massaFechar" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <div class="massa-corpo">
+      <section class="massa-sec massa-sec-cen">
+        <div class="massa-sec-t"><span class="massa-n">1</span><b>Cenários</b><small id="massaCenN">nenhum selecionado</small></div>
+        <div class="massa-filtros">
+          <select id="massaGrupo" aria-label="Mostrar cenários de"></select>
+          <input id="massaBusca" type="search" placeholder="Buscar cenário" autocomplete="off" aria-label="Buscar cenário">
+          <button class="massa-link" id="massaTodos" type="button">Marcar todos</button>
+          <button class="massa-link" id="massaNenhum" type="button">Limpar</button>
+        </div>
+        <div class="massa-grade" id="massaGrade" role="group" aria-label="Cenários"></div>
+      </section>
+      <section class="massa-sec">
+        <div class="massa-sec-t"><span class="massa-n">2</span><b>Artes</b><small id="massaArtN">nenhuma arte</small></div>
+        <label class="drop" for="massaArquivos"><span class="di"><svg viewBox="0 0 24 24"><use href="#i-up"/></svg></span><span><b>Enviar artes</b><small>selecione várias de uma vez · PNG, JPG, WebP ou SVG</small></span><input id="massaArquivos" type="file" accept="image/*" multiple></label>
+        <div class="massa-artes" id="massaArtes"></div>
+      </section>
+      <section class="massa-sec" id="massaModoSec" hidden>
+        <div class="massa-sec-t"><span class="massa-n">3</span><b>Como combinar</b></div>
+        <div class="massa-modos">
+          <label class="massa-modo"><input type="radio" name="massaModo" value="completo" checked><span><b>Completo</b><small>cada arte em todos os cenários selecionados (uma pasta por arte)</small></span></label>
+          <label class="massa-modo"><input type="radio" name="massaModo" value="aleatorio"><span><b>Aleatório</b><small>um mockup por arte, alternando os cenários selecionados por sorteio</small></span></label>
+        </div>
+      </section>
+    </div>
+    <footer class="massa-rodape">
+      <span class="massa-resumo" id="massaResumo">Escolha os cenários e envie as artes.</span>
+      <div class="massa-fmt" role="radiogroup" aria-label="Formato"><button type="button" data-fmt="png">PNG</button><button type="button" data-fmt="jpg">JPG</button></div>
+      <button class="btn primary" id="massaGerar" type="button" disabled>Gerar e baixar ZIP</button>
+    </footer>
   </div>
 </div>
 <div class="batch" id="batch" hidden role="alertdialog" aria-live="polite"><div class="batch-card"><div class="batch-ic">📦</div><b id="batchTitle">Gerando mockups…</b><div class="bar"><i id="batchBar"></i></div><span id="batchInfo">0 de 0</span><button class="btn ghost" id="batchCancel" type="button">Cancelar</button></div></div>
